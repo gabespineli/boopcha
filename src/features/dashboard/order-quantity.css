@@ -1,7 +1,8 @@
 .quantity-trigger {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: var(--order-gap);
   width: 100%;
   min-height: 26px;
   padding: 2px 4px;
@@ -55,7 +56,7 @@
 .quantity-panel p[role=alert] { color: #982140; font-size: 12px; margin: 0; }
 .quantity-panel footer { justify-content: flex-end; }
 @container (max-width: 595px) {
-  .quantity-trigger { justify-content: flex-end; padding-inline: 2px; }
+  .quantity-trigger { padding-inline: 2px; }
   .quantity-stepper button { height: 38px; width: 38px; }
   .quantity-panel .quantity-line input { height: 38px; font-size: 16px; }
   .quantity-panel .button { min-height: 38px; }

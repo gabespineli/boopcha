@@ -15,32 +15,45 @@ import { pesos } from '@/features/dashboard/sample'
 const monthLabel = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', month: 'long', year: 'numeric',
 })
+const yearLabel = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', year: 'numeric' })
+const monthName = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'long' })
 const tabs = ['Can Sales', 'Monthly Expenses', 'Monthly Summary']
 
 export default function Sales() {
   const search = useSearchParams()
   const { orders, expenses: entries, editExpense, dirty, addBatch } = useOrderPreview()
   const [editor, setEditor] = useState<Batch['kind'] | null>(null)
-  const [showNotes, setShowNotes] = useState(false)
   const [itemized, setItemized] = useState(true)
   const [revision, setRevision] = useState(0)
   const days = Array.from(regularTotals(orders, entries).values())
   const months = [...new Set(days.map(day => day.date.slice(0, 7)))].sort().reverse().map(id => ({
     id, label: monthLabel.format(new Date(id + '-01')), days: days.filter(day => day.date.startsWith(id)),
   }))
-  const expenseRows = months.flatMap(({ id, label }) => {
+  const tab = tabs.find(label => label === search.get('tab')) ?? tabs[0]
+  const currentYear = yearLabel.format(new Date())
+  const years = [...new Set([currentYear, ...months.map(({ id }) => id.slice(0, 4))])].sort().reverse()
+  // Older links stored both filters in month=YYYY-MM.
+  const requested = search.get('month') ?? ''
+  const legacy = months.find(({ id }) => id === requested)?.id
+  const requestedYear = search.get('year') ?? legacy?.slice(0, 4)
+  const year = requestedYear && (requestedYear === 'all' || years.includes(requestedYear)) ? requestedYear : currentYear
+  const inYear = months.filter(({ id }) => year === 'all' || id.startsWith(year))
+  const monthOptions = [...new Set(inYear.map(({ id }) => id.slice(5)))].sort().reverse()
+  const month = monthOptions.find(value => value === (legacy?.slice(5) ?? requested)) ?? 'all'
+  const matchesPeriod = (date: string) =>
+    (year === 'all' || date.startsWith(year)) && (month === 'all' || date.slice(5, 7) === month)
+  const periods = months.filter(({ id }) => matchesPeriod(id))
+  const expenseRows = periods.flatMap(({ id, label }) => {
     const items = entries.filter(entry => entry.date.startsWith(id))
     return [...new Set(items.map(entry => entry.category))].map(category => {
       const rows = items.filter(entry => entry.category === category)
       return {
-        id: id + '-' + category, month: id, heading: label, category, entries: rows,
+        id: id + '-' + category, heading: label, category, entries: rows,
         amount: rows.reduce((sum, entry) => sum + entry.amount, 0),
       }
     })
   })
   const expensesById = new Map(expenseRows.map(row => [row.id, row]))
-  const tab = tabs.find(label => label === search.get('tab')) ?? tabs[0]
-  const month = months.find(m => m.id === search.get('month'))?.id ?? 'all'
 
   // Changing the view remounts the list to reset search.
   const container = useRef<HTMLDivElement>(null)
@@ -50,21 +63,34 @@ export default function Sales() {
       container.current?.querySelector<HTMLElement>(restoreFocus.current)?.focus({ preventScroll: true })
       restoreFocus.current = null
     }
-  }, [month, tab])
+  }, [month, year, tab])
 
-  function setFilter(key: 'tab' | 'month', value: string) {
-    if (search.get(key) === value || (key === 'tab' && value === tab)) return
-    restoreFocus.current = key === 'month' ? 'select[aria-label="Month"]' : '.list-views [aria-pressed="true"]'
+  function updateView(next: { tab?: string, month?: string, year?: string }) {
     const url = new URL(window.location.href)
-    if (value === 'all') url.searchParams.delete(key)
-    else url.searchParams.set(key, value)
-    window.history.replaceState(null, '', url)
+    const filters = { month, year, ...next }
+    for (const [key, value] of Object.entries(filters)) {
+      if (key === 'year' ? value === currentYear : value === 'all') url.searchParams.delete(key)
+      else url.searchParams.set(key, value)
+    }
+    if (url.href !== window.location.href) window.history.replaceState(null, '', url)
   }
 
-  const periods = months.filter(period => month === 'all' || period.id === month)
+  function setFilter(key: 'tab' | 'month' | 'year', value: string) {
+    if (key === 'tab' && value === tab) return
+    restoreFocus.current = key === 'tab' ? '.list-views [aria-pressed="true"]'
+      : key === 'month' ? 'select[aria-label="Month"]' : 'select[aria-label="Year"]'
+    if (key === 'year' && value !== 'all' && !months.some(({ id }) => id === value + '-' + month)) {
+      updateView({ year: value, month: 'all' })
+    } else updateView({ [key]: value })
+  }
+
   function save(batch: Batch) {
     addBatch(batch)
-    if (month !== 'all' && batch.entries.some(entry => !entry.date.startsWith(month))) setFilter('month', 'all')
+    updateView({
+      ...(tab === tabs[2] && { tab: batch.kind === 'sale' ? tabs[0] : tabs[1] }),
+      year: batch.entries.every(entry => entry.date.startsWith(year)) ? year : 'all',
+      month: batch.entries.every(entry => entry.date.slice(5, 7) === month) ? month : 'all',
+    })
     if (batch.kind === 'expense') setItemized(true)
     setRevision(value => value + 1)
     setEditor(null)
@@ -86,12 +112,16 @@ export default function Sales() {
       </button>}
     </>,
     controls: <>
-      {tab === tabs[1] && <button className="button" onClick={() => setItemized(!itemized)}>
+      {tab === tabs[1] && <button className="button expense-view-toggle" onClick={() => setItemized(!itemized)}>
         {itemized ? 'Category totals' : 'Edit entries'}
       </button>}
       <select aria-label="Month" value={month} onChange={e => setFilter('month', e.target.value)}>
         <option value="all">All months</option>
-        {months.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+        {monthOptions.map(value => <option key={value} value={value}>{monthName.format(new Date('2000-' + value + '-01'))}</option>)}
+      </select>
+      <select aria-label="Year" value={year} onChange={e => setFilter('year', e.target.value)}>
+        <option value="all">All years</option>
+        {years.map(value => <option key={value} value={value}>{value}</option>)}
       </select>
     </>,
   }
@@ -128,8 +158,7 @@ export default function Sales() {
     },
   } : tab === tabs[1] ? {
     columns: ['Category', 'Entries', 'Amount'],
-    rows: expenseRows.filter(row => month === 'all' || row.month === month)
-      .map(row => [row.id, row.entries.length, row.amount]),
+    rows: expenseRows.map(row => [row.id, row.entries.length, row.amount]),
     rowLabel: (id: string) => expensesById.get(id)!.category,
     groupLabel: (id: string) => expensesById.get(id)!.heading,
     searchFields: (id: string) => expensesById.get(id)?.entries.flatMap(entry => [entry.item, pesos(entry.amount)]) ?? [],
@@ -149,14 +178,11 @@ export default function Sales() {
 
   return (
     <div ref={container}>
-      {tab === tabs[0] ? <CanSales key={revision} {...common} month={month}
-        showNotes={showNotes} onToggleNotes={() => setShowNotes(value => !value)} /> :
-        <PreviewList key={tab + month + itemized + revision} {...common} {...view}
+      {tab === tabs[0] ? <CanSales key={revision} {...common}
+        matchesPeriod={matchesPeriod} periodChanged={month !== 'all' || year !== currentYear} /> :
+        <PreviewList key={tab + year + month + itemized + revision} {...common} {...view}
           format={(label, value) => typeof value === 'number' && !['Cans', 'Entries', 'Qty'].includes(label) ? pesos(value) : value} />}
-      {editor && <BatchEditor kind={editor} month={month} close={() => setEditor(null)} save={batch => {
-        if (tab === tabs[2]) setFilter('tab', batch.kind === 'sale' ? tabs[0] : tabs[1])
-        save(batch)
-      }} />}
+      {editor && <BatchEditor kind={editor} matchesPeriod={matchesPeriod} close={() => setEditor(null)} save={save} />}
     </div>
   )
 }

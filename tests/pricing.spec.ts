@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './preview'
 
 test('dated packs leave past orders intact and calculate totals for whole packs', async ({ page }) => {
   await page.goto('/dashboard/inventory')

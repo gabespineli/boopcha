@@ -39,9 +39,9 @@ function priceHint(rate: Rate | undefined, quantity: number, suggested: number |
   return pesos(rate.price) + (rate.size === 1 ? ' per can' : ' per pack of ' + rate.size)
 }
 
-export function BatchEditor({ kind, month, close, save }: {
+export function BatchEditor({ kind, matchesPeriod, close, save }: {
   kind: Batch['kind']
-  month: string
+  matchesPeriod: (date: string) => boolean
   close: () => void
   save: (batch: Batch) => void
 }) {
@@ -49,7 +49,7 @@ export function BatchEditor({ kind, month, close, save }: {
   const { orders, expenses, available } = useOrderPreview()
   const sale = kind === 'sale'
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(new Date())
-  const date = month === 'all' || today.startsWith(month) ? today : ''
+  const date = matchesPeriod(today) ? today : ''
   const [rows, setRows] = useState(() => [blank(0, date)])
   const [error, setError] = useState('')
   const next = useRef(1)

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { DisclosureBody } from './disclosure-body'
 import { searchRows } from './search'
-import { ChevronRight, MessageSquareText, SlidersHorizontal } from 'lucide-react'
+import { ChevronRight, SlidersHorizontal } from 'lucide-react'
 import { PageFrame } from './page-frame'
 import { DetailDialog, ListViews, PageHeading, SearchField, useListReady } from './ui'
 import { TableHeader, type TableSort } from './table-header'
@@ -13,16 +13,16 @@ import { SheetCell } from './sheet-cell'
 import { cents } from './amount'
 import { pesos } from './sample'
 
-const allColumns = [
-  { label: 'Customer', sortBy: 'customer' },
-  { label: 'Order', sortBy: 'quantity' },
-  { label: 'Cost', sortBy: 'cost' },
-  { label: 'Payment', sortBy: 'paid' },
-  { label: 'Fulfillment', sortBy: 'fulfilled', className: 'sale-state' },
-  { label: 'Date', sortBy: 'date', className: 'secondary-column' },
+const columns = [
+  { label: 'Customer', sortBy: 'customer', className: 'sale-customer' },
+  { label: 'Date', sortBy: 'date', className: 'sale-date' },
   { label: 'Notes', sortBy: 'note', className: 'sale-notes' },
+  { label: 'Payment', sortBy: 'paid', className: 'sale-paid' },
+  { label: 'Fulfillment', sortBy: 'fulfilled', className: 'sale-state' },
+  { label: 'Order', sortBy: 'quantity', className: 'sale-qty' },
+  { label: 'Cost', sortBy: 'cost', className: 'sale-cost' },
 ] as const
-type Key = typeof allColumns[number]['sortBy']
+type Key = typeof columns[number]['sortBy']
 const monthLabel = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', month: 'long', year: 'numeric',
 })
@@ -30,7 +30,17 @@ const dateLabel = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric',
 })
 
-export function CanSales({ title, description, actions, tabs, tab, onTab, controls, month, showNotes, onToggleNotes }: {
+function shortDate(iso: string) {
+  const [year, month, day] = iso.split('-')
+  return [month, day, year].join('/')
+}
+
+function normalizeDates(text: string) {
+  return text.replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g, (_, month, day, year) =>
+    [year, month.padStart(2, '0'), day.padStart(2, '0')].join('-'))
+}
+
+export function CanSales({ title, description, actions, tabs, tab, onTab, controls, matchesPeriod, periodChanged }: {
   title: string
   description: string
   actions?: ReactNode
@@ -38,11 +48,9 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
   tab: string
   onTab: (value: string) => void
   controls: ReactNode
-  month: string
-  showNotes: boolean
-  onToggleNotes: () => void
+  matchesPeriod: (date: string) => boolean
+  periodChanged: boolean
 }) {
-  const columns = allColumns.filter(column => showNotes || column.sortBy !== 'note')
   const { orders, toggle, editOrder } = useOrderPreview()
   const [closed, setClosed] = useState<string[]>([])
   const ready = useListReady()
@@ -52,9 +60,9 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
   const [sort, setSort] = useState<TableSort<Key> | null>(null)
   const [id, setId] = useState<number | null>(null)
   const detail = orders.find(order => order.id === id)
-  const matches = searchRows(query)
+  const matches = searchRows(normalizeDates(query))
   const rows = orders.filter(order => {
-    if (month !== 'all' && order.month !== month) return false
+    if (!matchesPeriod(order.date)) return false
     if (filter === 'Paid' && !order.paid || filter === 'Unpaid' && order.paid) return false
     if (filter === 'Fulfilled' && !order.fulfilled || filter === 'Unfulfilled' && order.fulfilled) return false
     const date = new Date(order.date)
@@ -90,7 +98,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
             {['All statuses', 'Unpaid', 'Paid', 'Unfulfilled', 'Fulfilled'].map(value => <option key={value}>{value}</option>)}
           </select>
           <button className="sales-options-button" aria-expanded={optionsOpen} aria-controls="sales-options"
-            aria-label="Display options" data-active={month !== 'all' || !!sort || showNotes} onClick={() => setOptionsOpen(!optionsOpen)}>
+            aria-label="Display options" data-active={periodChanged || !!sort} onClick={() => setOptionsOpen(!optionsOpen)}>
             <SlidersHorizontal size={17} />
           </button>
           <div id="sales-options" data-open={optionsOpen} onChange={() => { setClosed([]) }}>
@@ -105,18 +113,11 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
               {columns.map(c => <option key={c.sortBy} value={c.sortBy + ':ascending'}>{c.label} ↑</option>)}
               {columns.map(c => <option key={c.sortBy} value={c.sortBy + ':descending'}>{c.label} ↓</option>)}
             </select>
-            <button type="button" className="notes-toggle" aria-pressed={showNotes}
-              title={showNotes ? 'Hide notes column' : 'Show notes column'} onClick={() => {
-                if (sort?.column === 'note') setSort(null)
-                onToggleNotes()
-              }}>
-              <MessageSquareText size={15} aria-hidden="true" /> Notes
-            </button>
           </div>
         </div>
         {rows.length ? (
           <div className="table-scroll">
-            <table className="data-table can-sales" data-notes={showNotes}>
+            <table className="data-table can-sales">
               <TableHeader<Key> columns={columns} sort={sort} onSort={setSort} />
               {months.map(key => {
                 const items = groups.get(key)!
@@ -125,14 +126,18 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                 const quantity = items.reduce((sum, row) => sum + row.quantity, 0)
                 const total = items.reduce((sum, row) => sum + row.cost, 0)
                 return <DisclosureBody key={key} label={label} open={open} header={
-                  <tr className="month-group"><th scope="rowgroup" colSpan={columns.length}>
-                    <button type="button" aria-expanded={open} onClick={() => {
-                      setClosed(open ? [...closed, key] : closed.filter(k => k !== key))
-                    }}>
-                      <ChevronRight size={14} aria-hidden="true" />{label}
-                      <span>{(query.trim() || filter !== 'All statuses') && 'Matching · '}{quantity} {quantity === 1 ? 'can' : 'cans'} · {pesos(total)}</span>
-                    </button>
-                  </th></tr>
+                  <tr className="month-group">
+                    <th scope="rowgroup" colSpan={columns.length - 2}>
+                      <button type="button" aria-expanded={open} onClick={() => {
+                        setClosed(open ? [...closed, key] : closed.filter(k => k !== key))
+                      }}>
+                        <ChevronRight size={14} aria-hidden="true" />{label}
+                        {(query.trim() || filter !== 'All statuses') && <span>Matching</span>}
+                      </button>
+                    </th>
+                    <td className="sale-qty">{quantity} {quantity === 1 ? 'can' : 'cans'}</td>
+                    <td className="sale-cost">{pesos(total)}</td>
+                  </tr>
                 }>
                   {items.map(order => {
                     function status(field: 'paid' | 'fulfilled') {
@@ -157,10 +162,25 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                               editOrder(order.id, { customer })
                             }} />
                             <button className="detail-link" aria-haspopup="dialog" onClick={() => setId(order.id)}>
-                              #{order.id}{!showNotes && order.note && <MessageSquareText size={12} aria-label="Has note" />}
+                              #{order.id}
                             </button>
                           </div>
                         </td>
+                        <td className="sale-date"><SheetCell label={'Date #' + order.id}
+                          value={shortDate(order.date)} hint="MM/DD/YYYY" commit={raw => {
+                            const date = normalizeDates(raw)
+                            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+                              new Date(date).toISOString().slice(0, 10) !== date) return 'Use MM/DD/YYYY.'
+                            editOrder(order.id, { date, month: date.slice(0, 7) })
+                          }} /></td>
+                        <td className="sale-notes" data-empty={!order.note}>
+                          <button type="button" aria-haspopup="dialog" aria-label={'Order note #' + order.id}
+                            title={order.note || 'Add note'} onClick={() => setId(order.id)}>
+                            {order.note || '—'}
+                          </button>
+                        </td>
+                        <td className="sale-paid">{status('paid')}</td>
+                        <td className="sale-state">{status('fulfilled')}</td>
                         <td className="sale-qty"><OrderQuantity order={order} /></td>
                         <td className="sale-cost"><SheetCell label={'Cost #' + order.id} value={String(order.cost / 100)}
                           mode="decimal" display={pesos(order.cost)} commit={raw => {
@@ -168,20 +188,6 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                             if (cost === null) return 'Enter a valid peso amount.'
                             editOrder(order.id, { cost })
                           }} /></td>
-                        <td className="sale-paid">{status('paid')}</td>
-                        <td className="sale-state">{status('fulfilled')}</td>
-                        <td className="secondary-column"><SheetCell label={'Date #' + order.id}
-                          value={order.date} display={dateLabel.format(new Date(order.date))} commit={date => {
-                            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
-                              new Date(date).toISOString().slice(0, 10) !== date) return 'Use YYYY-MM-DD.'
-                            editOrder(order.id, { date, month: date.slice(0, 7) })
-                          }} /></td>
-                        {showNotes && <td className="sale-notes">
-                          <button type="button" aria-haspopup="dialog" aria-label={'Order note #' + order.id}
-                            title={order.note || 'Add note'} onClick={() => setId(order.id)}>
-                            {order.note || '—'}
-                          </button>
-                        </td>}
                       </tr>
                     )
                   })}
