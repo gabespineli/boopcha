@@ -1,0 +1,3 @@
+# Keep automatically loaded instructions small and retain concise tool results.
+project_doc_max_bytes = 8192
+tool_output_token_limit = 3000

@@ -1,0 +1,212 @@
+'use client'
+
+import { Copy, Plus, X } from 'lucide-react'
+import { useRef, useState, type ClipboardEvent } from 'react'
+import { useOrderPreview, type Batch, type Expense, type Order } from './order-preview'
+import { channels, quote, rateAt, usePrices } from './prices'
+import { cents } from './amount'
+import { pesos } from './sample'
+import { DetailDialog } from './ui'
+import './batch-editor.css'
+
+function blank(id: number, date: string) {
+  return {
+    id, date, name: '', amount: '', quantity: '', category: '', channel: 'Retail',
+    paid: false, fulfilled: false, flavor: '', strawberry: '',
+  }
+}
+type Line = ReturnType<typeof blank>
+
+function split(row: Line) {
+  const quantity = Number(row.quantity)
+  const strawberry = row.flavor === 'mixed' ? Number(row.strawberry) : row.flavor === 'strawberry' ? quantity : 0
+  return { strawberry, ginger: row.flavor ? quantity - strawberry : 0 }
+}
+
+export function BatchEditor({ kind, month, close, save }: {
+  kind: Batch['kind']
+  month: string
+  close: () => void
+  save: (batch: Batch) => void
+}) {
+  const { rates } = usePrices()
+  const { orders, expenses, available } = useOrderPreview()
+  const sale = kind === 'sale'
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(new Date())
+  const date = month === 'all' || today.startsWith(month) ? today : ''
+  const [rows, setRows] = useState(() => [blank(0, date)])
+  const [error, setError] = useState('')
+  const next = useRef(1)
+  const focus = useRef<number | null>(null)
+  const customers = [...new Set(orders.map(order => order.customer))]
+  const categories = [...new Set([...expenses.map(item => item.category), 'Equipment', 'Other'])]
+  const active = rows.filter(row => row.name.trim() || row.quantity || row.amount || row.paid || row.fulfilled || row.flavor)
+  const total = active.reduce((sum, row) => sum + (cents(row.amount) ?? 0), 0)
+  const noun = kind + (active.length === 1 ? '' : 's')
+
+  function add(copy?: Line) {
+    const id = next.current++
+    focus.current = id
+    const last = rows[rows.length - 1]
+    const row = copy ? { ...copy, id } : { ...blank(id, last.date), channel: last.channel, category: last.category }
+    setRows([...rows, row])
+    setError('')
+  }
+
+  function paste(event: ClipboardEvent<HTMLInputElement>, index: number) {
+    const text = event.clipboardData.getData('text/plain').trimEnd()
+    if (!text.includes('\t')) return
+    event.preventDefault()
+    const cells = text.split(/\r?\n/).filter(line => line.trim()).map(line => line.split('\t'))
+    if (cells.some(fields => fields.length !== (sale ? 3 : 4))) {
+      setError(sale ? 'Paste three columns: customer, cans and cost.' : 'Paste four columns: description, category, quantity and amount.')
+      return
+    }
+    if (cells.some(fields => {
+      const qty = fields[sale ? 1 : 2].trim()
+      return (sale || qty !== '') && !/^\d+(?:\.0+)?$/.test(qty)
+    })) {
+      setError('Check the quantity column. Paste data rows without column headers.')
+      return
+    }
+    const current = rows[index]
+    const inserted = cells.map(fields => {
+      const [name, second, third, fourth] = fields.map(value => value.trim())
+      return {
+        ...blank(next.current++, current.date), name, channel: current.channel,
+        category: sale ? '' : second, quantity: sale ? second : third, amount: sale ? third : fourth,
+      }
+    })
+    const replace = !active.includes(current)
+    setRows([...rows.slice(0, index), ...inserted, ...rows.slice(index + Number(replace))])
+    setError('')
+  }
+
+  function submit() {
+    const sales: Omit<Order, 'id'>[] = []
+    const costs: Expense[] = []
+    if (!active.length) return setError('Enter at least one ' + kind + '.')
+    for (const [index, row] of rows.entries()) {
+      if (!active.includes(row)) continue
+      const fail = (message: string) => setError('Row ' + (index + 1) + ' — ' + message)
+      const name = row.name.trim()
+      if (!name) return fail(sale ? 'Enter a customer.' : 'Enter an expense description.')
+      if (!row.date) return fail('Choose a date.')
+      const amount = cents(row.amount)
+      if (amount === null) return fail('Enter a nonnegative peso total with up to two decimal places.')
+      const quantity = Number(row.quantity)
+      if ((sale || row.quantity) && (!Number.isInteger(quantity) || quantity < 1 || quantity > 999999))
+        return fail('Enter a positive whole quantity up to 999,999.')
+      if (sale) {
+        const { strawberry, ginger } = split(row)
+        if (row.flavor === 'mixed' && (!Number.isInteger(strawberry) || strawberry < 1 || ginger < 1))
+          return fail('For a mixed order, include at least one can of each flavor.')
+        sales.push({
+          customer: name, cost: amount, quantity, date: row.date, month: row.date.slice(0, 7),
+          channel: row.channel, strawberry, ginger, paid: row.paid, fulfilled: row.fulfilled,
+        })
+      } else {
+        const category = row.category.trim()
+        if (!category) return fail('Choose or enter a category.')
+        costs.push({ date: row.date, item: name, category, amount, quantity: quantity || null })
+      }
+    }
+    for (const group of ['strawberry', 'ginger'] as const) {
+      const count = sales.reduce((sum, row) => sum + row[group], 0)
+      if (count > available[group]) {
+        const flavor = group === 'strawberry' ? 'Strawberry Hibiscus' : 'Ginger Lemon'
+        return setError(flavor + ' needs ' + count + ' cans. Only ' + available[group] + ' available.')
+      }
+    }
+    save(sale ? { kind: 'sale', entries: sales } : { kind: 'expense', entries: costs })
+  }
+
+  return (
+    <DetailDialog className="batch-editor" title={'Add ' + kind} close={close}>
+      <form onSubmit={event => { event.preventDefault(); submit() }} onChange={() => setError('')}>
+        <p>Press Enter in the total field to add a row, or paste spreadsheet columns into the first field
+          {' '}({sale ? 'customer, cans, cost' : 'description, category, quantity, amount'}).</p>
+        <datalist id="batch-options">
+          {(sale ? customers : categories).map(value => <option key={value} value={value} />)}
+        </datalist>
+        {rows.map((row, index) => {
+          const n = index + 1
+          const rate = sale && rateAt(rates, row.channel, row.date)
+          const suggested = rate ? quote(rate, Number(row.quantity)) : null
+          function update(patch: Partial<Line>) {
+            setRows(current => current.map(item => item.id === row.id ? { ...item, ...patch } : item))
+          }
+          return (
+            <fieldset key={row.id}>
+              <legend className="sr-only">{sale ? 'Sale' : 'Expense'} {n}</legend>
+              <div className="batch-heading">
+                <strong>{sale ? 'Sale' : 'Expense'} {n}</strong>
+                <button type="button" className="control-button" title="Duplicate row" aria-label={'Duplicate row ' + n}
+                  onClick={() => add(row)}><Copy size={14} /></button>
+                <button type="button" className="control-button" title="Remove row" aria-label={'Remove row ' + n}
+                  disabled={rows.length === 1} onClick={() => { setRows(rows.filter(r => r.id !== row.id)); setError('') }}>
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="batch-grid">
+                <label>{sale ? 'Customer' : 'Description'}
+                  <input onPaste={event => paste(event, index)} list={sale ? 'batch-options' : undefined} placeholder={sale ? 'Customer name' : 'e.g. Can labels'}
+                    ref={node => { if (node && focus.current === row.id) { node.focus(); focus.current = null } }}
+                    value={row.name} onChange={e => update({ name: e.target.value })} />
+                </label>
+                <label>Date<input type="date" value={row.date} onChange={e => update({ date: e.target.value })} /></label>
+                <label>{sale ? 'Order (cans)' : 'Qty (optional)'}
+                  <input type="number" min="1" step="1" inputMode="numeric" value={row.quantity}
+                    onChange={e => update({ quantity: e.target.value })} />
+                </label>
+                <label>{sale ? 'Total cost (₱)' : 'Total amount (₱)'}
+                  <input placeholder="0.00" inputMode="decimal" value={row.amount} onChange={e => update({ amount: e.target.value })}
+                    onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); add() } }} />
+                </label>
+              </div>
+              {sale ? <div className="batch-options">
+                <select aria-label={'Sale type ' + n} value={row.channel} onChange={e => update({ channel: e.target.value })}>
+                  {channels.map(type => <option key={type}>{type}</option>)}
+                </select>
+                {suggested !== null && cents(row.amount) !== suggested &&
+                  <button type="button" className="button" onClick={() => update({ amount: (suggested / 100).toFixed(2) })}>
+                    Use {pesos(suggested)}
+                  </button>}
+                {rate && Number(row.quantity) > 0 && Number(row.quantity) % rate.size !== 0 &&
+                  <small>Partial pack of {rate.size} · enter total</small>}
+                <select aria-label={'Flavor ' + n} value={row.flavor} onChange={e => update({ flavor: e.target.value })}>
+                  <option value="">Flavor (optional)</option>
+                  <option value="strawberry">Strawberry Hibiscus</option>
+                  <option value="ginger">Ginger Lemon</option>
+                  <option value="mixed">Mixed flavors</option>
+                </select>
+                {(['paid', 'fulfilled'] as const).map(field => (
+                  <label key={field} className="order-toggle" data-checked={row[field]}>
+                    <input type="checkbox" checked={row[field]} onChange={e => update({ [field]: e.target.checked })} />
+                    {field === 'paid' ? 'Paid' : 'Fulfilled'}
+                  </label>
+                ))}
+                {row.flavor === 'mixed' && <div className="batch-mix">
+                  <label>Strawberry Hibiscus <input type="number" min="1" value={row.strawberry}
+                    onChange={e => update({ strawberry: e.target.value })} /></label>
+                  <span>Ginger Lemon: {Math.max(0, split(row).ginger)}</span>
+                </div>}
+              </div> : <label className="batch-category">Category
+                <input list="batch-options" placeholder="Choose or type a category" value={row.category}
+                  onChange={e => update({ category: e.target.value })} />
+              </label>}
+            </fieldset>
+          )
+        })}
+        <button className="button batch-add" type="button" onClick={() => add()}><Plus size={14} />Add another {kind}</button>
+        <p>{sale && 'Only orders with a flavor update stock. '}Preview changes reset on reload.</p>
+        <footer>
+          {error && <p role="alert" className="form-error">{error}</p>}
+          <output>{active.length} {noun} · {pesos(total)}</output>
+          <button type="button" className="button" onClick={close}>Cancel</button>
+          <button type="submit" className="button primary">Save {active.length > 1 ? active.length + ' ' + noun : kind}</button>
+        </footer>
+      </form>
+    </DetailDialog>
+  )
+}

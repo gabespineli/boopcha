@@ -1,0 +1,52 @@
+.events-table .record-row { background: #fff7f1; }
+.events-table .record-row td { padding-block: 13px; }
+.events-table .detail-link { color: var(--accent); text-align: left; overflow-wrap: anywhere; }
+.events-table .detail-link svg { flex-shrink: 0; }
+.events-table small { display: none; }
+.events-table .event-result { text-align: right; font-weight: 650; }
+.event-result[data-loss=true] { color: #a0222c; }
+.events-table .event-detail td { padding: 15px 16px 14px 42px; white-space: normal; }
+.event-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; }
+.event-columns section { display: flex; flex-direction: column; min-width: 0; }
+.event-columns h3 { font-size: 13px; margin: 0 0 6px; }
+.event-columns dl { flex: 1; margin-bottom: 6px; }
+.event-columns dl div, .event-sum {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-block: 3px;
+}
+.event-columns dt { color: var(--muted-ink); overflow-wrap: anywhere; }
+.event-columns dd { flex: none; }
+.event-sum { padding-block: 9px; border-top: 1px solid var(--line); }
+.event-detail .button { min-height: 28px; font-size: 12px; }
+.event-editor { width: min(560px, calc(100vw - 24px)); font-size: 13px; }
+.event-editor form { display: grid; gap: 14px; padding: 16px 20px 20px; }
+.event-editor label { display: grid; gap: 4px; min-width: 0; font-weight: 550; }
+.event-editor input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+}
+.event-editor fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
+.event-editor legend, .event-editor output { font-weight: 650; padding: 0; }
+.event-dates, .entry-line { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.entry-line { grid-template-columns: minmax(0, 1fr) minmax(85px, 30%) auto; margin: 6px 0; }
+.event-editor p { color: var(--muted-ink); font-size: 12px; }
+.event-editor p.form-error { color: #a0222c; }
+.event-editor footer { display: flex; justify-content: flex-end; gap: 8px; }
+@container (max-width: 660px) {
+  .event-columns { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .events-table .event-detail td { padding: 12px; }
+  .events-table .event-date { display: none; }
+  .events-table small { display: block; color: var(--muted-ink); padding-left: 20px; }
+}
+@media (max-width: 440px) {
+  .event-editor form { padding-inline: 12px; }
+  .event-dates { grid-template-columns: 1fr; }
+}
