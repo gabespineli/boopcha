@@ -124,7 +124,7 @@ test('payment is independent of fulfillment and stock holds', async ({ page }) =
   await paid.check()
   const row = page.locator('tbody tr').filter({ has: paid })
   await expect(row.locator('.sale-state')).toHaveText('Unfulfilled')
-  await row.getByRole('button').click()
+  await row.getByRole('button', { name: '#1043', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByText('Mark as fulfilled').click()
   await expect(dialog.getByText('Paid', { exact: true })).toBeVisible()

@@ -8,19 +8,21 @@ import { PageFrame } from './page-frame'
 import { DetailDialog, ListViews, PageHeading, SearchField, useListReady } from './ui'
 import { TableHeader, type TableSort } from './table-header'
 import { useOrderPreview } from './order-preview'
+import { OrderQuantity } from './order-quantity'
 import { SheetCell } from './sheet-cell'
 import { cents } from './amount'
 import { pesos } from './sample'
 
-const columns = [
+const allColumns = [
   { label: 'Customer', sortBy: 'customer' },
   { label: 'Order', sortBy: 'quantity' },
   { label: 'Cost', sortBy: 'cost' },
   { label: 'Payment', sortBy: 'paid' },
   { label: 'Fulfillment', sortBy: 'fulfilled', className: 'sale-state' },
   { label: 'Date', sortBy: 'date', className: 'secondary-column' },
+  { label: 'Notes', sortBy: 'note', className: 'sale-notes' },
 ] as const
-type Key = typeof columns[number]['sortBy']
+type Key = typeof allColumns[number]['sortBy']
 const monthLabel = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', month: 'long', year: 'numeric',
 })
@@ -28,7 +30,7 @@ const dateLabel = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric',
 })
 
-export function CanSales({ title, description, actions, tabs, tab, onTab, controls, month }: {
+export function CanSales({ title, description, actions, tabs, tab, onTab, controls, month, showNotes, onToggleNotes }: {
   title: string
   description: string
   actions?: ReactNode
@@ -37,8 +39,11 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
   onTab: (value: string) => void
   controls: ReactNode
   month: string
+  showNotes: boolean
+  onToggleNotes: () => void
 }) {
-  const { orders, toggle, editOrder, available } = useOrderPreview()
+  const columns = allColumns.filter(column => showNotes || column.sortBy !== 'note')
+  const { orders, toggle, editOrder } = useOrderPreview()
   const [closed, setClosed] = useState<string[]>([])
   const ready = useListReady()
   const [query, setQuery] = useState('')
@@ -85,7 +90,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
             {['All statuses', 'Unpaid', 'Paid', 'Unfulfilled', 'Fulfilled'].map(value => <option key={value}>{value}</option>)}
           </select>
           <button className="sales-options-button" aria-expanded={optionsOpen} aria-controls="sales-options"
-            aria-label="Display options" data-active={month !== 'all' || !!sort} onClick={() => setOptionsOpen(!optionsOpen)}>
+            aria-label="Display options" data-active={month !== 'all' || !!sort || showNotes} onClick={() => setOptionsOpen(!optionsOpen)}>
             <SlidersHorizontal size={17} />
           </button>
           <div id="sales-options" data-open={optionsOpen} onChange={() => { setClosed([]) }}>
@@ -100,11 +105,18 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
               {columns.map(c => <option key={c.sortBy} value={c.sortBy + ':ascending'}>{c.label} ↑</option>)}
               {columns.map(c => <option key={c.sortBy} value={c.sortBy + ':descending'}>{c.label} ↓</option>)}
             </select>
+            <button type="button" className="notes-toggle" aria-pressed={showNotes}
+              title={showNotes ? 'Hide notes column' : 'Show notes column'} onClick={() => {
+                if (sort?.column === 'note') setSort(null)
+                onToggleNotes()
+              }}>
+              <MessageSquareText size={15} aria-hidden="true" /> Notes
+            </button>
           </div>
         </div>
         {rows.length ? (
           <div className="table-scroll">
-            <table className="data-table can-sales">
+            <table className="data-table can-sales" data-notes={showNotes}>
               <TableHeader<Key> columns={columns} sort={sort} onSort={setSort} />
               {months.map(key => {
                 const items = groups.get(key)!
@@ -145,25 +157,11 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                               editOrder(order.id, { customer })
                             }} />
                             <button className="detail-link" aria-haspopup="dialog" onClick={() => setId(order.id)}>
-                              #{order.id}{order.note && <MessageSquareText size={12} aria-label="Has note" />}
+                              #{order.id}{!showNotes && order.note && <MessageSquareText size={12} aria-label="Has note" />}
                             </button>
                           </div>
                         </td>
-                        <td className="sale-qty"><SheetCell label={'Order #' + order.id} value={order.strawberry && order.ginger ? order.strawberry + '+' + order.ginger : String(order.quantity)}
-                          display={order.quantity + (order.quantity === 1 ? ' can' : ' cans')} hint="Enter cans, or strawberry+ginger for a mixed order"
-                          commit={raw => {
-                            if (!/^\d{1,6}(?:\+\d{1,6})?$/.test(raw)) return 'Enter cans or a split like 8+4.'
-                            const [first, second] = raw.split('+').map(Number)
-                            const quantity = first + (second ?? 0)
-                            if (quantity < 1) return 'Enter a positive quantity.'
-                            if (second === undefined && order.strawberry && order.ginger)
-                              return 'Enter Strawberry + Ginger, e.g. 8+4.'
-                            const strawberry = second !== undefined ? first : order.strawberry ? quantity : 0
-                            const ginger = second ?? (order.ginger ? quantity : 0)
-                            if (strawberry > available.strawberry + order.strawberry ||
-                                ginger > available.ginger + order.ginger) return 'Insufficient stock.'
-                            editOrder(order.id, { quantity, strawberry, ginger })
-                          }} /></td>
+                        <td className="sale-qty"><OrderQuantity order={order} /></td>
                         <td className="sale-cost"><SheetCell label={'Cost #' + order.id} value={String(order.cost / 100)}
                           mode="decimal" display={pesos(order.cost)} commit={raw => {
                             const cost = cents(raw)
@@ -178,6 +176,12 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                               new Date(date).toISOString().slice(0, 10) !== date) return 'Use YYYY-MM-DD.'
                             editOrder(order.id, { date, month: date.slice(0, 7) })
                           }} /></td>
+                        {showNotes && <td className="sale-notes">
+                          <button type="button" aria-haspopup="dialog" aria-label={'Order note #' + order.id}
+                            title={order.note || 'Add note'} onClick={() => setId(order.id)}>
+                            {order.note || '—'}
+                          </button>
+                        </td>}
                       </tr>
                     )
                   })}

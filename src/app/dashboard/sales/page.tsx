@@ -21,6 +21,7 @@ export default function Sales() {
   const search = useSearchParams()
   const { orders, expenses: entries, editExpense, dirty, addBatch } = useOrderPreview()
   const [editor, setEditor] = useState<Batch['kind'] | null>(null)
+  const [showNotes, setShowNotes] = useState(false)
   const [itemized, setItemized] = useState(true)
   const [revision, setRevision] = useState(0)
   const days = Array.from(regularTotals(orders, entries).values())
@@ -148,7 +149,8 @@ export default function Sales() {
 
   return (
     <div ref={container}>
-      {tab === tabs[0] ? <CanSales key={revision} {...common} month={month} /> :
+      {tab === tabs[0] ? <CanSales key={revision} {...common} month={month}
+        showNotes={showNotes} onToggleNotes={() => setShowNotes(value => !value)} /> :
         <PreviewList key={tab + month + itemized + revision} {...common} {...view}
           format={(label, value) => typeof value === 'number' && !['Cans', 'Entries', 'Qty'].includes(label) ? pesos(value) : value} />}
       {editor && <BatchEditor kind={editor} month={month} close={() => setEditor(null)} save={batch => {

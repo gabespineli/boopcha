@@ -3,6 +3,31 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useOrderPreview } from './order-preview'
 
+export function moveCell(event: KeyboardEvent<HTMLInputElement | HTMLButtonElement>) {
+  const input = event.currentTarget
+  if (event.nativeEvent.isComposing) return
+  const text = input instanceof HTMLInputElement
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) return
+  if (event.key === 'Enter' && !text) return
+  if (event.shiftKey && event.key !== 'Enter') return
+  if (text && input.selectionStart === input.selectionEnd) {
+    if (event.key === 'ArrowLeft' && input.selectionStart !== 0) return
+    if (event.key === 'ArrowRight' && input.selectionEnd !== input.value.length) return
+  }
+  event.preventDefault()
+  const table = input.closest('table')!
+  const rows = Array.from(table.querySelectorAll('tr')).map(row =>
+    Array.from(row.querySelectorAll<HTMLElement>('.sheet-cell > input, .quantity-trigger')).filter(el => el.offsetWidth))
+    .filter(row => row.length)
+  const y = rows.findIndex(row => row.includes(input))
+  const x = rows[y].indexOf(input)
+  const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+  const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' || event.shiftKey ? -1 : 1
+  const target = horizontal ? rows[y][x + step] : rows[y + step]?.[x]
+  if (target) target.focus()
+  else if (event.key === 'Enter') input.blur()
+}
+
 export function SheetCell({ label, value, display = value, commit, mode = 'text', hint }: {
   label: string
   value: string
@@ -22,32 +47,6 @@ export function SheetCell({ label, value, display = value, commit, mode = 'text'
     if (focused) input.select()
   }, [display, value])
 
-  function move(event: KeyboardEvent<HTMLInputElement>) {
-    const input = event.currentTarget
-    if (event.nativeEvent.isComposing) return
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      input.value = value
-      input.blur()
-      return
-    }
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) return
-    if (event.shiftKey && event.key !== 'Enter') return
-    if (event.key === 'ArrowLeft' && input.selectionStart === input.selectionEnd && input.selectionStart !== 0) return
-    if (event.key === 'ArrowRight' && input.selectionStart === input.selectionEnd && input.selectionEnd !== input.value.length) return
-    event.preventDefault()
-    const table = input.closest('table')!
-    const rows = Array.from(table.querySelectorAll('tr')).map(row =>
-      Array.from(row.querySelectorAll<HTMLInputElement>('.sheet-cell input')).filter(el => el.offsetWidth))
-      .filter(row => row.length)
-    const y = rows.findIndex(row => row.includes(input))
-    const x = rows[y].indexOf(input)
-    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-    const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' || event.shiftKey ? -1 : 1
-    const target = horizontal ? rows[y][x + step] : rows[y + step]?.[x]
-    if (target) target.focus()
-    else if (event.key === 'Enter') input.blur()
-  }
   return (
     <span className="sheet-cell">
       <input aria-label={label} inputMode={mode} ref={ref} defaultValue={display} title={hint ?? label}
@@ -61,7 +60,13 @@ export function SheetCell({ label, value, display = value, commit, mode = 'text'
         onChange={event => {
           editing(event.target.value !== value)
         }}
-        onKeyDown={move}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            event.currentTarget.value = value
+            event.currentTarget.blur()
+          } else moveCell(event)
+        }}
         onBlur={event => {
           const raw = event.currentTarget.value.trim()
           if (raw !== value) setError(commit(raw) || '')
