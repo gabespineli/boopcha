@@ -12,7 +12,7 @@ import './batch-editor.css'
 function blank(id: number, date: string) {
   return {
     id, date, name: '', amount: '', quantity: '', category: '', channel: 'Retail',
-    paid: false, fulfilled: false, flavor: '', strawberry: '',
+    paid: false, fulfilled: false, flavor: '', strawberry: '', note: '',
   }
 }
 type Line = ReturnType<typeof blank>
@@ -40,7 +40,7 @@ export function BatchEditor({ kind, month, close, save }: {
   const focus = useRef<number | null>(null)
   const customers = [...new Set(orders.map(order => order.customer))]
   const categories = [...new Set([...expenses.map(item => item.category), 'Equipment', 'Other'])]
-  const active = rows.filter(row => row.name.trim() || row.quantity || row.amount || row.paid || row.fulfilled || row.flavor)
+  const active = rows.filter(row => row.name.trim() || row.quantity || row.amount || row.paid || row.fulfilled || row.flavor || row.note.trim())
   const total = active.reduce((sum, row) => sum + (cents(row.amount) ?? 0), 0)
   const noun = kind + (active.length === 1 ? '' : 's')
 
@@ -54,29 +54,35 @@ export function BatchEditor({ kind, month, close, save }: {
   }
 
   function paste(event: ClipboardEvent<HTMLInputElement>, index: number) {
-    const text = event.clipboardData.getData('text/plain').trimEnd()
+    const text = event.clipboardData.getData('text/plain').replace(/[\r\n]+$/, '')
     if (!text.includes('\t')) return
     event.preventDefault()
-    const cells = text.split(/\r?\n/).filter(line => line.trim()).map(line => line.split('\t'))
-    if (cells.some(fields => fields.length !== (sale ? 3 : 4))) {
-      setError(sale ? 'Paste three columns: customer, cans and cost.' : 'Paste four columns: description, category, quantity and amount.')
-      return
-    }
-    if (cells.some(fields => {
-      const qty = fields[sale ? 1 : 2].trim()
-      return (sale || qty !== '') && !/^\d+(?:\.0+)?$/.test(qty)
-    })) {
-      setError('Check the quantity column. Paste data rows without column headers.')
-      return
-    }
     const current = rows[index]
-    const inserted = cells.map(fields => {
-      const [name, second, third, fourth] = fields.map(value => value.trim())
-      return {
-        ...blank(next.current++, current.date), name, channel: current.channel,
-        category: sale ? '' : second, quantity: sale ? second : third, amount: sale ? third : fourth,
+    const inserted: Line[] = []
+    for (const line of text.split(/\r?\n/).filter(line => line.trim())) {
+      const fields = line.split('\t').map(value => value.trim())
+      // Only sales use the tracker's leading checkbox as payment.
+      const checked = fields.length >= 4 && /^(true|false)$/i.test(fields[0])
+        ? fields.shift()!.toLowerCase() === 'true' : false
+      if (fields.length !== 3 && fields.length !== 4) {
+        setError(sale ? 'Paste customer, cans, cost and optional notes.' : 'Paste item, optional category, quantity and amount.')
+        return
       }
-    })
+      const [name, second, third, fourth] = fields
+      const categorized = !sale && fields.length === 4
+      const quantity = categorized ? third : second
+      if ((sale || quantity) && !/^\d+(?:\.0+)?$/.test(quantity)) {
+        setError('Check the quantity column. Paste data rows without column headers.')
+        return
+      }
+      inserted.push({
+        ...blank(next.current++, current.date), name, quantity, channel: current.channel,
+        paid: sale && checked, note: sale ? fourth ?? '' : '',
+        category: sale ? '' : categorized ? second : current.category || 'Uncategorized',
+        amount: categorized ? fourth : third,
+      })
+    }
+    if (!inserted.length) return
     const replace = !active.includes(current)
     setRows([...rows.slice(0, index), ...inserted, ...rows.slice(index + Number(replace))])
     setError('')
@@ -102,12 +108,11 @@ export function BatchEditor({ kind, month, close, save }: {
         if (row.flavor === 'mixed' && (!Number.isInteger(strawberry) || strawberry < 1 || ginger < 1))
           return fail('For a mixed order, include at least one can of each flavor.')
         sales.push({
-          customer: name, cost: amount, quantity, date: row.date, month: row.date.slice(0, 7),
+          customer: name, note: row.note.trim(), cost: amount, quantity, date: row.date, month: row.date.slice(0, 7),
           channel: row.channel, strawberry, ginger, paid: row.paid, fulfilled: row.fulfilled,
         })
       } else {
-        const category = row.category.trim()
-        if (!category) return fail('Choose or enter a category.')
+        const category = row.category.trim() || 'Uncategorized'
         costs.push({ date: row.date, item: name, category, amount, quantity: quantity || null })
       }
     }
@@ -125,7 +130,7 @@ export function BatchEditor({ kind, month, close, save }: {
     <DetailDialog className="batch-editor" title={'Add ' + kind} close={close}>
       <form onSubmit={event => { event.preventDefault(); submit() }} onChange={() => setError('')}>
         <p>Press Enter in the total field to add a row, or paste spreadsheet columns into the first field
-          {' '}({sale ? 'customer, cans, cost' : 'description, category, quantity, amount'}).</p>
+          {' '}({sale ? 'optional paid checkbox, customer, cans, cost, optional note' : 'item, optional category, quantity, amount'}).</p>
         <datalist id="batch-options">
           {(sale ? customers : categories).map(value => <option key={value} value={value} />)}
         </datalist>
@@ -186,13 +191,15 @@ export function BatchEditor({ kind, month, close, save }: {
                     {field === 'paid' ? 'Paid' : 'Fulfilled'}
                   </label>
                 ))}
+                <input aria-label={'Order note ' + n} placeholder="Order note (optional)" value={row.note}
+                  onChange={e => update({ note: e.target.value })} />
                 {row.flavor === 'mixed' && <div className="batch-mix">
                   <label>Strawberry Hibiscus <input type="number" min="1" value={row.strawberry}
                     onChange={e => update({ strawberry: e.target.value })} /></label>
                   <span>Ginger Lemon: {Math.max(0, split(row).ginger)}</span>
                 </div>}
               </div> : <label className="batch-category">Category
-                <input list="batch-options" placeholder="Choose or type a category" value={row.category}
+                <input list="batch-options" placeholder="Optional · Uncategorized" value={row.category}
                   onChange={e => update({ category: e.target.value })} />
               </label>}
             </fieldset>

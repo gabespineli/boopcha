@@ -34,7 +34,7 @@ export const sampleOrders = activity.flatMap((day, i) => {
     const id = 982 + i + j
     const strawberry = id === 1042 ? 8 : id === 1043 ? 4 : Math.ceil(quantity / 2)
     return {
-      id, customer: customers[id % customers.length], date: day.date, month: day.month,
+      id, note: '', customer: customers[id % customers.length], date: day.date, month: day.month,
       quantity, cost: day.sales * quantity / day.quantity, channel: day.channel,
       strawberry, ginger: quantity - strawberry,
       paid: id % 5 !== 0 && id !== 1043, fulfilled: id < 1042,

@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react'
+import { ChevronRight, Pencil, Plus } from 'lucide-react'
 import { PageFrame } from '@/features/dashboard/page-frame'
-import { ListViews, PageHeading, SearchField } from '@/features/dashboard/ui'
+import { PageHeading, SearchField, useListReady } from '@/features/dashboard/ui'
 import { TableHeader, type TableSort } from '@/features/dashboard/table-header'
-import { TableRowCheckbox, useTableSelection } from '@/features/dashboard/table-selection'
+import { DisclosureBody } from '@/features/dashboard/disclosure-body'
+import { searchRows } from '@/features/dashboard/search'
 import { EventEditor } from '@/features/dashboard/event-editor'
 import { eventDate, eventTotals, subtotal, type EventLine, type EventRecord } from '@/features/dashboard/event-model'
 import { useEvents } from '@/features/dashboard/event-preview'
@@ -41,56 +42,57 @@ function Breakdown({ title, lines, cans }: { title: string, lines: EventLine[], 
 export default function Events() {
   const { events, save } = useEvents()
   const [month, setMonth] = useState('')
+  const ready = useListReady()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<TableSort<SortKey> | null>(null)
   const [closed, setClosed] = useState<string[]>([])
   const [editing, setEditing] = useState<EventRecord | 'new' | null>(null)
   const months = [...new Set(events.map(event => event.date.slice(0, 7)))].sort().reverse()
-  const options = [{ id: '', label: 'All events' }, ...months.map(id => ({
-    id, label: monthName.format(new Date(id + '-01')),
-  }))]
-  const term = query.trim().toLowerCase()
-  const rows = events.filter(event => event.date.startsWith(month) &&
-    [event.name, eventDate(event), ...event.costs.concat(event.income).map(line => line.label)]
-      .some(value => value.toLowerCase().includes(term)))
+  const matches = searchRows(query)
+  const rows = events.filter(event => event.date.startsWith(month))
     .map(event => ({ ...event, ...eventTotals(event) }))
+    .filter(event => matches(event.name, eventDate(event), monthName.format(new Date(event.date)),
+      event.date, event.end, event.cans === null ? null : event.cans + ' cans',
+      money(event.expenses), money(event.revenue), money(event.result),
+      ...event.costs.concat(event.income).flatMap(line => [line.label, pesos(line.amount)])))
   if (sort) rows.sort((a, b) => {
     const left = a[sort.column], right = b[sort.column]
     if (left === null || right === null) return Number(left === null) - Number(right === null)
     const order = typeof left === 'number' ? left - Number(right) : left.localeCompare(String(right))
     return sort.direction === 'ascending' ? order : -order
   })
-  const selection = useTableSelection(rows.map(row => row.id))
   const expanded = rows.some(row => !closed.includes(row.id))
   return (
     <PageFrame width="wide" className="dashboard-stack">
       <PageHeading title="Events" description="Track costs and income for each event separately from regular can sales." demoLabel>
         <button className="button primary" onClick={() => setEditing('new')}><Plus size={15} /> Add event</button>
       </PageHeading>
-      <section className="list-surface" aria-label="Events">
-        <ListViews label="Event months" options={options} value={month}
-          onChange={value => { setMonth(value); selection.clear() }} />
+      <section inert={!ready} className="list-surface" aria-label="Events">
         <div className="table-toolbar">
-          <SearchField label="Search events" value={query} onChange={value => { setQuery(value); setClosed([]) }} />
+          <SearchField label="Search events" value={query} count={rows.length} onChange={value => { setQuery(value); setClosed([]) }} />
+          <select aria-label="Event month" value={month} onChange={event => {
+            setMonth(event.target.value)
+            setClosed([])
+          }}>
+            <option value="">All months</option>
+            {months.map(id => <option key={id} value={id}>{monthName.format(new Date(id + '-01'))}</option>)}
+          </select>
           <button className="button" disabled={!rows.length} onClick={() => setClosed(expanded ? rows.map(row => row.id) : [])}>
             {expanded ? 'Collapse all' : 'Expand all'}
           </button>
         </div>
-        <div className="table-scroll selectable-table-scroll">
-          <table className="data-table selectable-table events-table">
-            <TableHeader<SortKey> columns={columns} sort={sort} onSort={setSort}
-              selection={{ state: selection, label: 'events' }} />
+        <div className="table-scroll list-scroll">
+          <table className="data-table events-table">
+            <TableHeader<SortKey> columns={columns} sort={sort} onSort={setSort} />
             {rows.map(row => {
               const open = !closed.includes(row.id)
-              const Icon = open ? ChevronDown : ChevronRight
               return (
-                <tbody key={row.id} aria-label={row.name}>
-                  <tr className="record-row" data-selected={selection.selected.has(row.id)}>
-                    <TableRowCheckbox selection={selection} id={row.id} label={'Select ' + row.name} />
+                <DisclosureBody key={row.id} label={row.name} open={open} header={
+                  <tr className="record-row">
                     <td>
                       <button className="row-link detail-link" aria-expanded={open}
                         onClick={() => setClosed(open ? [...closed, row.id] : closed.filter(id => id !== row.id))}>
-                        <Icon size={15} />{row.name}
+                        <ChevronRight size={15} aria-hidden="true" />{row.name}
                       </button>
                       <small>{eventDate(row)}</small>
                     </td>
@@ -99,8 +101,9 @@ export default function Events() {
                     <td className="secondary-column">{money(row.expenses)}</td>
                     <td className="event-result" data-loss={row.result !== null && row.result < 0}>{money(row.result)}</td>
                   </tr>
-                  {open && <tr className="event-detail">
-                    <td colSpan={6}>
+                }>
+                  <tr className="event-detail">
+                    <td colSpan={columns.length}>
                       <div className="event-columns">
                         <Breakdown title="Initial costs" lines={row.costs} />
                         <Breakdown title="Income" lines={row.income} cans={row.cans} />
@@ -109,8 +112,8 @@ export default function Events() {
                         <Pencil size={13} /> Edit event
                       </button>
                     </td>
-                  </tr>}
-                </tbody>
+                  </tr>
+                </DisclosureBody>
               )
             })}
           </table>
@@ -124,7 +127,6 @@ export default function Events() {
           setQuery('')
           setSort(null)
           setClosed(closed.filter(id => id !== record.id))
-          selection.clear()
           setEditing(null)
           document.getElementById('main-content')?.scrollTo(0, 0)
         }} />}

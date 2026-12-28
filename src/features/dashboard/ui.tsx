@@ -1,8 +1,15 @@
 'use client'
 
 import { Search, X } from 'lucide-react'
-import { useLayoutEffect, useId, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useId, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { PageHeader } from './page-frame'
+
+const subscribe = () => () => {}
+
+// Avoid accepting filter or edit input before hydration attaches the handlers.
+export function useListReady() {
+  return useSyncExternalStore(subscribe, () => true, () => false)
+}
 
 export function PageHeading({
   title,
@@ -55,27 +62,50 @@ export function Badge({
   )
 }
 
-export function SearchField({
-  label,
-  value,
-  onChange,
-}: {
+export function SearchField({ label, value, count, onChange }: {
   label: string
   value: string
+  count: number
   onChange: (value: string) => void
 }) {
+  const input = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (event.key !== '/' || event.ctrlKey || event.altKey || event.metaKey ||
+        document.querySelector('dialog[open]') || (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || event.target.closest('input,select,textarea')))) return
+      event.preventDefault()
+      input.current?.focus()
+    }
+    document.addEventListener('keydown', shortcut)
+    return () => document.removeEventListener('keydown', shortcut)
+  }, [])
+
   return (
-    <label className="table-search">
+    <div className="table-search">
       <Search size={16} aria-hidden="true" />
-      <input
-        type="search"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={label}
-        aria-label={label}
-      />
-    </label>
+      <input type="search" ref={input} value={value} aria-keyshortcuts="/"
+        onChange={event => onChange(event.target.value)}
+        onKeyDown={event => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          if (value) onChange('')
+          else event.currentTarget.blur()
+        }}
+        placeholder={label} aria-label={label} />
+      {value ? <>
+        <small role="status">{count}<span className="sr-only"> matches</span></small>
+        <button type="button" aria-label="Clear search" onClick={() => {
+          onChange('')
+          input.current?.focus()
+        }}><X size={15} /></button>
+      </> : <kbd aria-hidden="true">/</kbd>}
+    </div>
   )
+}
+
+const shortViews: Record<string, string> = {
+  'Monthly Expenses': 'Expenses', 'Monthly Summary': 'Summary', 'Price History': 'History', 'All stock': 'Stock',
 }
 
 export function ListViews<T extends string>({
@@ -98,6 +128,8 @@ export function ListViews<T extends string>({
         <button
           key={option.id}
           type="button"
+          data-short={shortViews[option.label]}
+          aria-label={shortViews[option.label] ? option.label : undefined}
           aria-pressed={value === option.id}
           onClick={() => onChange(option.id)}
         >

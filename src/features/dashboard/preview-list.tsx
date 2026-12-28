@@ -1,11 +1,12 @@
 'use client'
 
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { PageFrame } from './page-frame'
-import { TableRowCheckbox, useTableSelection } from './table-selection'
+import { DisclosureBody } from './disclosure-body'
+import { searchRows } from './search'
 import { TableHeader, type TableSort } from './table-header'
-import { DetailDialog, ListViews, PageHeading, SearchField } from './ui'
+import { DetailDialog, ListViews, PageHeading, SearchField, useListReady } from './ui'
 
 type Value = string | number
 type Row = Value[]
@@ -18,7 +19,7 @@ function columnClass(label: string) {
     ? 'secondary-column' : undefined
 }
 
-export function PreviewList({ title, description, actions, tabs, tab, onTab, columns, rows, format, controls, selectable = false, rowLabel = String, groupLabel, extraDetails, cell, tableClass }: {
+export function PreviewList({ title, description, actions, tabs, tab, onTab, columns, rows, format, controls, searchFields, rowLabel = String, groupLabel, extraDetails, cell, tableClass }: {
   title: string
   description: string
   actions?: ReactNode
@@ -29,32 +30,37 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
   rows: Row[]
   format: (label: string, value: Value) => ReactNode
   controls?: ReactNode
-  selectable?: boolean
+  searchFields?: (id: string) => string[]
   rowLabel?: (id: string) => string
   groupLabel?: (id: string) => string
   tableClass?: string
   cell?: (id: string, label: string, value: Value) => ReactNode
   extraDetails?: (id: string) => ReactNode
 }) {
+  const ready = useListReady()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<TableSort<string> | null>(null)
   const [detail, setDetail] = useState<Row | null>(null)
   const [collapsed, setCollapsed] = useState<string[]>([])
-  const term = query.trim().toLowerCase()
+  const term = query.trim()
+  const matches = searchRows(term)
   const amountIndex = columns.indexOf('Amount')
   const statusIndex = columns.indexOf('Status')
   const groups = new Map<string, Row[]>()
   for (const row of rows) {
     const id = String(row[0])
     const group = groupLabel?.(id) ?? ''
-    if (![group, rowLabel(id), ...row].some(value => String(value).toLowerCase().includes(term))) continue
+    if (term && !matches(group, rowLabel(id), ...row.slice(1).map((value, i) => {
+      const formatted = format(columns[i + 1], value)
+      return typeof formatted === 'string' ? formatted : value
+    }), ...(searchFields?.(id) ?? []))) continue
     const items = groups.get(group) ?? []
     items.push(row)
     groups.set(group, items)
   }
-  const visibleIds: string[] = []
-  for (const [group, items] of groups) {
-    if (collapsed.includes(group)) continue
+  let count = 0
+  for (const items of groups.values()) {
+    count += items.length
     if (sort) {
       const index = columns.indexOf(sort.column)
       items.sort((a, b) => {
@@ -64,63 +70,54 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
         return sort.direction === 'ascending' ? order : -order
       })
     }
-    visibleIds.push(...items.map(row => String(row[0])))
   }
-  const selection = useTableSelection(visibleIds)
-  const span = columns.length + Number(selectable)
 
   return (
     <PageFrame width="wide" className="dashboard-stack">
       <PageHeading title={title} description={description} demoLabel>{actions}</PageHeading>
-      <section className="list-surface" aria-label={title}>
+      <section inert={!ready} className="list-surface" aria-label={title}>
         <ListViews label={title + ' views'} options={tabs.map(label => ({ id: label, label }))}
           value={tab} onChange={onTab} />
         <div className="table-toolbar">
-          <SearchField label={groupLabel ? 'Search expenses' : 'Search ' + tab.toLowerCase()} value={query} onChange={value => { setQuery(value); setCollapsed([]) }} />
+          <SearchField label={groupLabel ? 'Search expenses' : 'Search ' + tab.toLowerCase()} value={query} count={count} onChange={value => { setQuery(value); setCollapsed([]) }} />
           {controls}
         </div>
-        {groups.size || selection.selected.size ? (
-          <div className="table-scroll selectable-table-scroll">
-            <table className={'data-table selectable-table ' + (tableClass ?? '')}>
+        {groups.size ? (
+          <div className="table-scroll list-scroll">
+            <table className={'data-table ' + (tableClass ?? '')}>
               <TableHeader columns={columns.map(label => ({ label, sortBy: label, className: columnClass(label) }))}
-                sort={sort} onSort={setSort}
-                selection={selectable ? { state: selection, label: tab.toLowerCase() } : undefined} />
-              {!groups.size && (
-                <tbody><tr><td colSpan={span} className="empty-state">No matching records.</td></tr></tbody>
-              )}
+                sort={sort} onSort={setSort} />
               {Array.from(groups, ([group, items]) => {
                 const open = !collapsed.includes(group)
-                const Icon = open ? ChevronDown : ChevronRight
                 return (
-                  <tbody key={group} aria-label={group || undefined}>
-                    {group && (
+                  <DisclosureBody key={group} label={group || undefined} open={open} header={group && (
                       <tr className="month-group">
-                        <th scope="rowgroup" colSpan={span}>
+                        <th scope="rowgroup" colSpan={columns.length}>
                           <button type="button" aria-expanded={open} onClick={() => setCollapsed(open
                             ? [...collapsed, group] : collapsed.filter(name => name !== group))}>
-                            <Icon size={15} aria-hidden="true" />
+                            <ChevronRight size={15} aria-hidden="true" />
                             {group}
                             <span>{term ? 'Matching ' : ''}{format('Amount', items.reduce((sum, row) => sum + Number(row[amountIndex]), 0))}</span>
                           </button>
                         </th>
                       </tr>
-                    )}
-                    {open && items.map(row => {
+                  )}>
+                    {items.map(row => {
                       const id = String(row[0])
                       return (
-                        <tr className="record-row" key={id} data-selected={selection.selected.has(id)}>
-                          {selectable && (
-                            <TableRowCheckbox selection={selection} id={id} label={['Select', group, rowLabel(id)].filter(Boolean).join(' ')} />
-                          )}
+                        <tr className="record-row" key={id}>
                           <td>{cell?.(id, columns[0], rowLabel(id)) ?? <button type="button" className="row-link detail-link"  aria-haspopup="dialog"
                             onClick={() => setDetail(row)}>{rowLabel(id)}</button>}
+                            {columns[0] === 'Reserved for' && (
+                              <small className="reservation-split">{row[2]} Strawberry · {row[3]} Ginger</small>
+                            )}
                             {statusIndex >= 0 && <div className="mobile-status">{format('Status', row[statusIndex])}</div>}
                           </td>
                           {row.slice(1).map((value, i) => <td key={columns[i+1]} className={columnClass(columns[i+1])}>{cell?.(id, columns[i+1], value) ?? format(columns[i+1], value)}</td>)}
                         </tr>
                       )
                     })}
-                  </tbody>
+                  </DisclosureBody>
                 )
               })}
             </table>

@@ -1,7 +1,6 @@
 'use client'
 
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
-import { TableSelectionHeader, type TableSelection } from './table-selection'
 
 type Direction = 'ascending' | 'descending'
 
@@ -18,25 +17,20 @@ export function TableHeader<Column extends string>({
   columns,
   sort,
   onSort,
-  selection,
 }: {
   columns: readonly TableColumn<Column>[]
   sort?: TableSort<Column> | null
   onSort?: (sort: TableSort<Column>) => void
-  selection?: { state: TableSelection; label: string }
 }) {
-  const selecting = Boolean(selection?.state.selected.size)
   return (
-    <thead className="table-header" data-selecting={selecting}>
+    <thead className="table-header">
       <tr>
-        {selection && <TableSelectionHeader selection={selection.state} label={selection.label} />}
         {columns.map(({ label, sortBy, firstDirection = 'ascending', className }) => {
           const active = sort && sort.column === sortBy ? sort.direction : undefined
           const next = active === 'ascending' ? 'descending' : active === 'descending' ? 'ascending' : firstDirection
           const Icon = active === 'ascending' ? ArrowUp : active === 'descending' ? ArrowDown : ArrowUpDown
           return (
-            <th key={label} scope="col" className={className} aria-sort={active}
-              aria-label={selecting ? label : undefined}>
+            <th key={label} scope="col" className={className} aria-sort={active}>
               {sortBy && onSort ? (
                 <button type="button" className="table-sort" aria-label={`Sort by ${label}, ${next}`}
                   onClick={() => onSort({ column: sortBy, direction: next })}>

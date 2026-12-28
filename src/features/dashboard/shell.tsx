@@ -122,6 +122,7 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
               <PanelLeftClose size={18} aria-hidden="true" />
             )}
           </button>
+          {!inSettings && <span className="mobile-demo">Sample data</span>}
           <button
             type="button"
             ref={menuButton}
@@ -205,6 +206,16 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
       <main ref={main} id="main-content" className="main-content" tabIndex={-1}>
         {children}
       </main>
+      {!inSettings && !menuOpen && (
+        <nav className="mobile-sections" aria-label="Quick navigation">
+          {Object.entries(dashboardSections).map(([key, { path, name, icon: Icon }]) => (
+            <Link key={path} href={path} aria-label={name} aria-current={pathname === path ? 'page' : undefined}>
+              <Icon size={19} aria-hidden="true" />
+              {key === 'inventory' ? 'Inventory' : key === 'sales' ? 'Sales' : name}
+            </Link>
+          ))}
+        </nav>
+      )}
     </div>
   )
 }

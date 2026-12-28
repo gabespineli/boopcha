@@ -21,7 +21,7 @@ export default function Sales() {
   const search = useSearchParams()
   const { orders, expenses: entries, editExpense, dirty, addBatch } = useOrderPreview()
   const [editor, setEditor] = useState<Batch['kind'] | null>(null)
-  const [itemized, setItemized] = useState(false)
+  const [itemized, setItemized] = useState(true)
   const [revision, setRevision] = useState(0)
   const days = Array.from(regularTotals(orders, entries).values())
   const months = [...new Set(days.map(day => day.date.slice(0, 7)))].sort().reverse().map(id => ({
@@ -41,7 +41,7 @@ export default function Sales() {
   const tab = tabs.find(label => label === search.get('tab')) ?? tabs[0]
   const month = months.find(m => m.id === search.get('month'))?.id ?? 'all'
 
-  // Changing the view remounts the list to clear stale selections and searches.
+  // Changing the view remounts the list to reset search.
   const container = useRef<HTMLDivElement>(null)
   const restoreFocus = useRef<string | null>(null)
   useLayoutEffect(() => {
@@ -64,7 +64,7 @@ export default function Sales() {
   function save(batch: Batch) {
     addBatch(batch)
     if (month !== 'all' && batch.entries.some(entry => !entry.date.startsWith(month))) setFilter('month', 'all')
-    setItemized(batch.kind === 'expense')
+    if (batch.kind === 'expense') setItemized(true)
     setRevision(value => value + 1)
     setEditor(null)
     document.getElementById('main-content')?.scrollTo(0, 0)
@@ -96,9 +96,9 @@ export default function Sales() {
   }
   const view = tab === tabs[1] && itemized ? {
     tableClass: 'expense-sheet',
-    columns: ['Description', 'Category', 'Qty', 'Date', 'Amount'],
+    columns: ['Item', 'Qty', 'Amount', 'Category', 'Date'],
     rows: periods.flatMap(period => entries.flatMap((entry, index) => entry.date.startsWith(period.id)
-      ? [[String(index), entry.category, entry.quantity ?? '', entry.date, entry.amount]] : [])),
+      ? [[String(index), entry.quantity ?? '', entry.amount, entry.category, entry.date]] : [])),
     rowLabel: (id: string) => entries[Number(id)].item || entries[Number(id)].category,
     groupLabel: (id: string) => monthLabel.format(new Date(entries[Number(id)].date)),
     cell: (id: string, label: string, value: string | number) => {
@@ -131,6 +131,7 @@ export default function Sales() {
       .map(row => [row.id, row.entries.length, row.amount]),
     rowLabel: (id: string) => expensesById.get(id)!.category,
     groupLabel: (id: string) => expensesById.get(id)!.heading,
+    searchFields: (id: string) => expensesById.get(id)?.entries.flatMap(entry => [entry.item, pesos(entry.amount)]) ?? [],
     extraDetails: (id: string) => expensesById.get(id)?.entries.map((entry, index) => (
       <div key={index}><dt>{entry.item || entry.date}</dt><dd>{pesos(entry.amount)}</dd></div>
     )),
@@ -148,7 +149,7 @@ export default function Sales() {
   return (
     <div ref={container}>
       {tab === tabs[0] ? <CanSales key={revision} {...common} month={month} /> :
-        <PreviewList key={tab + month + itemized + revision} {...common} selectable={tab === tabs[1]} {...view}
+        <PreviewList key={tab + month + itemized + revision} {...common} {...view}
           format={(label, value) => typeof value === 'number' && !['Cans', 'Entries', 'Qty'].includes(label) ? pesos(value) : value} />}
       {editor && <BatchEditor kind={editor} month={month} close={() => setEditor(null)} save={batch => {
         if (tab === tabs[2]) setFilter('tab', batch.kind === 'sale' ? tabs[0] : tabs[1])

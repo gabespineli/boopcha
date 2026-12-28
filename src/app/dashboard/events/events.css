@@ -5,7 +5,7 @@
 .events-table small { display: none; }
 .events-table .event-result { text-align: right; font-weight: 650; }
 .event-result[data-loss=true] { color: #a0222c; }
-.events-table .event-detail td { padding: 15px 16px 14px 42px; white-space: normal; }
+.events-table .event-detail td { padding: 15px 16px 14px 30px; white-space: normal; }
 .event-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; }
 .event-columns section { display: flex; flex-direction: column; min-width: 0; }
 .event-columns h3 { font-size: 13px; margin: 0 0 6px; }
