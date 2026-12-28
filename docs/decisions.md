@@ -4,6 +4,6 @@ Use the [Kabe main snapshot](https://github.com/gabespineli/kabe-studios/tree/33
 
 Sample records live in src/features/dashboard/sample.ts. Figures illustrate layout only. The 7/30-day chart ends on the latest regular record. Events never feed regular totals.
 
-Deferred until main exists and setup is requested: separate Boopcha Supabase project tqjktedpvgymkrpiczuk, local migrations first, SSR membership checks, RLS and server validation. Use atomic, idempotent stock updates with history. No hosted access assumed.
+Supabase CLI initialized on main for Boopcha Dashboard (tqjktedpvgymkrpiczuk). The linked database is production. Validate migrations locally first. Plan SSR membership checks, RLS and server validation. Use atomic, idempotent stock updates with history. The app still runs on synthetic data.
 
 Before financial automation confirm Cost, payment recognition, consignment and expense month. Before stock automation confirm sorting, flavor breakdowns, release stage, linked purchases, event allocation versus final deduction and returns. Before launch confirm users, opening counts, thresholds and cutover.
