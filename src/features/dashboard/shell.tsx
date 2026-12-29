@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkbookInfo, useWorkbook } from './workbook'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -14,6 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { dashboardReturn, dashboardSections, settingsHref, settingsPath, settingsSection, settingsSections } from './navigation'
 
 export function DashboardShell({ children, email }: { children: ReactNode; email: string }) {
+  const account = useWorkbook()?.email
   const pathname = usePathname()
   const router = useRouter()
   const search = useSearchParams()
@@ -143,7 +145,7 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
             role="group"
             aria-label="Account"
           >
-            <p className="account-email">{email}</p>
+            <p className="account-email">{account ?? email}</p>
             <Link className="account-logout" href={settingsHref('account', origin)} replace={inSettings}
               onClick={(event) => {
                 event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
@@ -171,6 +173,7 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
         </div>
       </aside>
       <main ref={main} id="main-content" className="main-content" tabIndex={-1}>
+        <WorkbookInfo />
         {children}
       </main>
       {!inSettings && (

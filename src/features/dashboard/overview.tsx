@@ -43,7 +43,11 @@ export function Overview() {
           <CircleUserRound size={22} aria-hidden="true" />
         </Link>
       </PageHeading>
-      <section
+      {!activity.length ? <section className="panel overview-analytics">
+        <h2>Monthly records</h2>
+        <p>Historical entries have no daily dates. Open the monthly summary to see recorded totals.</p>
+        <Link className="button" href="/dashboard/sales?tab=Summary&year=all">View summary</Link>
+      </section> : <section
         className="panel overview-analytics"
         aria-labelledby="overview-chart-title"
       >
@@ -89,7 +93,7 @@ export function Overview() {
           <li>Last {days} days</li>
           <li>Previous {days} days</li>
         </ul>
-      </section>
+      </section>}
 
       <section
         className="overview-actions"

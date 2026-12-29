@@ -8,6 +8,8 @@ The dedicated Boopcha Dashboard project is production. On a fresh checkout, `npx
 
 The initial migration creates an empty administrators table. Only a trusted database operator can enroll a verified Auth user. Signed-in users can read their own membership. Public sign-up alone grants no dashboard membership.
 
-Configure .env.local from .env.example with the Boopcha publishable key. No service secret is needed. The server helper in src/lib/supabase/server.ts is for route handlers and server actions. Sign-in, session refresh middleware and route protection are pending. Keep preview records out of production.
+Configure .env.local from .env.example with the Boopcha publishable key. No service secret is needed. The server helper in src/lib/supabase/server.ts is for route handlers and server actions. The production login form uses the server-only BOOPCHA_ADMIN_EMAIL environment variable. The sole accepted address also needs an outstanding invitation in boopcha_private.invites or existing administrator membership. Set the Supabase site URL to https://boopcha.vercel.app and permit https://boopcha.vercel.app/auth/callback. Verified email confirmation consumes the invitation and grants membership. Remove membership to revoke dashboard access.
+
+The server checks the session and membership on every ledger request. Postgres enforces administrator access independently. Every save appends a complete dashboard_revisions snapshot. A stale revision is rejected and must be reconciled before retrying. Never reset or reseed production from a local preview. When recovering, inspect historical versions and append an approved correction. Keep product images small because revisions include image data.
 
 Validate migrations locally before a hosted push. Check the target and pending files with npx supabase db push --remote --dry-run. After schema changes regenerate src/lib/supabase/database.types.ts with npx supabase gen types --remote --schema public.

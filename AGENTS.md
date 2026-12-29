@@ -1,6 +1,6 @@
 # Boopcha
 
-Private dashboard for a Philippine kombucha business. Phase 1 runs locally with synthetic data. Hosted Supabase membership is initialized. Preview routes still lack auth enforcement and persistence.
+Private dashboard for a Philippine kombucha business. Production uses Supabase administrator sign-in and append-only revisions. Development uses synthetic records or an isolated private workbook preview.
 
 - Start with git status and relevant files. Keep tool output narrow. Skip generated files, lockfile dumps, broad history, the original chat and tracker unless needed.
 - Read README.md for commands, docs/requirements.md for workflows, docs/decisions.md for open rules or reference paths, docs/data-migration.md only for import work. Update the relevant file when decisions change. Keep this file short.

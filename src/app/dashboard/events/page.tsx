@@ -153,8 +153,8 @@ export default function Events() {
                     onMouseDown={focusCell} onFocus={e => e.target.select()} onChange={e => update({ ...draft, name: e.target.value })} />
                 </div>
                 <div className="event-period">
-                  <DatePicker label="Start date" caption="Start" sheet required value={draft.date}
-                    onChange={date => update({ ...draft, date })} />
+                  {draft.date.length === 7 ? <span>{monthName.format(new Date(draft.date))}</span> : <DatePicker label="Start date" caption="Start" sheet required value={draft.date}
+                    onChange={date => update({ ...draft, date })} />}
                   <DatePicker label="End date" caption="End" sheet value={draft.end} min={draft.date}
                     onChange={end => update({ ...draft, end })} />
                 </div>

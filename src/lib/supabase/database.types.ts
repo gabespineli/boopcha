@@ -30,6 +30,28 @@ export type Database = {
         }
         Relationships: []
       }
+      dashboard_revisions: {
+        Row: {
+          author: string | null
+          created_at: string
+          payload: NonNullable<Json>
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          author?: string | null
+          created_at?: string
+          payload: NonNullable<Json>
+          revision: number
+        }
+        Update: {
+          author?: string | null
+          created_at?: string
+          payload?: NonNullable<Json>
+          revision?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

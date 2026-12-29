@@ -114,7 +114,7 @@ export function EventEditor({ close, save }: {
         <div className="event-sum"><strong>Net result</strong>
           <output>{earned === null || spent === null ? 'Pending' : pesos(earned - spent)}</output>
         </div>
-        <p>Leave unrecorded totals blank. Enter 0 for confirmed zero. Preview changes reset on reload.</p>
+        <p>Leave unrecorded totals blank. Enter 0 for confirmed zero.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         <footer><button className="button" type="button" onClick={close}>Cancel</button>
           <button className="button primary" type="submit">Save event</button></footer>

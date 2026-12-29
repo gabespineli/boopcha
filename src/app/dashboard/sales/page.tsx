@@ -4,6 +4,7 @@ import { displayDate } from '@/features/dashboard/date-picker'
 import { useListReady } from '@/features/dashboard/ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useWorkbook } from '@/features/dashboard/workbook'
 import { CanSales } from '@/features/dashboard/can-sales'
 import { AnnualChart } from '@/features/dashboard/metric-chart'
 import { PreviewList } from '@/features/dashboard/preview-list'
@@ -11,7 +12,7 @@ import { Plus } from 'lucide-react'
 import { BatchEditor } from '@/features/dashboard/batch-editor'
 import { SheetCell } from '@/features/dashboard/sheet-cell'
 import { useOrderPreview, type Batch, type Expense } from '@/features/dashboard/order-preview'
-import { regularTotals } from '@/features/dashboard/regular-totals'
+import { regularTotals, combinedPeriod, periodKey } from '@/features/dashboard/regular-totals'
 import { cents } from '@/features/dashboard/amount'
 import { pesos } from '@/features/dashboard/sample'
 
@@ -26,13 +27,14 @@ const previousTabs = ['Can Sales', 'Monthly Expenses', 'Monthly Summary']
 export default function Sales() {
   const search = useSearchParams()
   const ready = useListReady()
+  const live = !!useWorkbook()?.email
   const { orders, expenses: entries, editExpense, insertExpenses, dirty, addBatch } = useOrderPreview()
   const [editor, setEditor] = useState<Batch['kind'] | null>(null)
   const focusExpense = useRef(false)
   const [revision, setRevision] = useState(0)
   const days = Array.from(regularTotals(orders, entries).values())
-  const months = [...new Set(days.map(day => day.date.slice(0, 7)))].sort().reverse().map(id => ({
-    id, label: monthLabel.format(new Date(id + '-01')), days: days.filter(day => day.date.startsWith(id)),
+  const months = [...new Set(days.map(day => periodKey(day.date)))].sort().reverse().map(id => ({
+    id, label: id === combinedPeriod ? 'April–May 2026' : monthLabel.format(new Date(id + '-01')), days: days.filter(day => periodKey(day.date) === id),
   }))
   const requestedTab = search.get('tab') ?? ''
   const tab = tabs.find(label => label === requestedTab) ?? tabs[previousTabs.indexOf(requestedTab)] ?? tabs[0]
@@ -44,10 +46,10 @@ export default function Sales() {
   const requestedYear = search.get('year') ?? legacy?.slice(0, 4)
   const year = requestedYear && (requestedYear === 'all' || years.includes(requestedYear)) ? requestedYear : currentYear
   const inYear = months.filter(({ id }) => year === 'all' || id.startsWith(year))
-  const monthOptions = [...new Set(inYear.map(({ id }) => id.slice(5)))].sort().reverse()
+  const monthOptions = [...new Set(inYear.filter(({ id }) => id !== combinedPeriod).map(({ id }) => id.slice(5)))].sort().reverse()
   const month = monthOptions.find(value => value === (legacy?.slice(5) ?? requested)) ?? 'all'
   const matchesPeriod = (date: string) =>
-    (year === 'all' || date.startsWith(year)) && (month === 'all' || date.slice(5, 7) === month)
+    (year === 'all' || date.startsWith(year)) && (month === 'all' || (date !== combinedPeriod && date.slice(5, 7) === month))
   const periods = months.filter(({ id }) => matchesPeriod(id))
   // Changing the view remounts the list to reset search.
   const container = useRef<HTMLDivElement>(null)
@@ -137,8 +139,9 @@ export default function Sales() {
     const total = (key: 'sales' | 'expenses' | 'quantity') => days.reduce((sum, day) => sum + day[key], 0)
     const sales = total('sales')
     const items = entries.filter(entry => entry.date.startsWith(id))
+    const partial = items.some(entry => entry.placeholder) || orders.some(row => row.month === id && row.placeholder)
     const expenses = items.length && items.every(entry => !entry.needsPrice) ? total('expenses') : null
-    return { id, quantity: total('quantity'), sales, expenses, result: expenses === null ? null : sales - expenses }
+    return { id, quantity: total('quantity'), sales, expenses, result: partial || expenses === null ? null : sales - expenses }
   }) : []
   const view = tab === tabs[1] ? {
     tableClass: 'expense-sheet',
@@ -148,12 +151,14 @@ export default function Sales() {
         ? [[String(index), entry.quantity ?? '', entry.amount]] : [])),
     rowLabel: (id: string) => entries[Number(id)].item,
     groupLabel: (id: string) => monthLabel.format(new Date(entries[Number(id)].date)),
-    searchFields: (id: string) => [entries[Number(id)].date, displayDate(entries[Number(id)].date)],
+    searchFields: (id: string) => [entries[Number(id)].date, entries[Number(id)].date.length === 10 ? displayDate(entries[Number(id)].date) : ''],
     cell: (id: string, label: string, value: string | number) => {
       const index = Number(id)
       const blank = entries[index].needsPrice && label === 'Total price'
-      const raw = blank ? '' : label === 'Total price' ? String(Number(value) / 100) : String(value)
+      const provisional = entries[index].placeholder && label === 'Total price'
+      const raw = blank || provisional ? '' : label === 'Total price' ? String(Number(value) / 100) : String(value)
       return <SheetCell label={label + ' row ' + (index + 1)} value={raw}
+        hint={provisional ? 'Missing price in workbook · enter actual total' : undefined}
         placeholder={label === 'Item' ? 'Item name' : blank ? '0.00' : undefined}
         paste={label === 'Item' && !entries[index].item ? text => {
           const rows: Expense[] = []
@@ -167,7 +172,7 @@ export default function Sales() {
           }
           insertExpenses(rows, index)
         } : undefined}
-        display={blank ? '' : label === 'Total price' ? pesos(Number(value)) : raw || '—'}
+        display={provisional ? 'Missing' : blank ? '' : label === 'Total price' ? pesos(Number(value)) : raw || '—'}
         mode={label === 'Total price' ? 'decimal' : label === 'Qty' ? 'numeric' : 'text'}
         commit={text => {
           if (label === 'Total price') {
@@ -194,6 +199,8 @@ export default function Sales() {
 
   return (
     <div ref={container}>
+      {live && (orders.some(row => row.placeholder) || entries.some(row => row.placeholder)) &&
+        <p className="ledger-warning">Totals include known amounts only. Missing prices keep affected months’ net results pending.</p>}
       {tab === tabs[0] ? <CanSales saleDate={saleDate} periodKey={year + month} key={revision} {...common}
         matchesPeriod={matchesPeriod} periodChanged={month !== 'all' || year !== currentYear} /> :
         <PreviewList incremental key={tab + year + month + revision} {...common} {...view}

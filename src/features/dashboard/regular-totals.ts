@@ -1,5 +1,11 @@
 import type { Expense, Order } from './order-preview'
 
+// The source tracker reports April and May together, with no daily split.
+export const combinedPeriod = '2026-04/05'
+export function periodKey(date: string) {
+  return date === combinedPeriod ? date : date.slice(0, 7)
+}
+
 export function regularTotals(orders: Order[], expenses: Expense[]) {
   const days = new Map<string, { date: string, sales: number, quantity: number, expenses: number }>()
   function day(date: string) {
@@ -21,7 +27,9 @@ const dateLabel = new Intl.DateTimeFormat('en-PH', {
 })
 
 export function chartDays(orders: Order[], expenses: Expense[]) {
-  const totals = regularTotals(orders, expenses)
+  const totals = regularTotals(orders.filter(row => row.date.length === 10 && row.date !== combinedPeriod),
+    expenses.filter(row => row.date.length === 10))
+  if (!totals.size) return []
   const end = Array.from(totals.keys()).sort().at(-1)!
   return Array.from({ length: 60 }, (_, i) => {
     const date = new Date(end)

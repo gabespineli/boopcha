@@ -70,7 +70,7 @@ function ImageEditor({ product, close }: { product: Product, close: () => void }
         setPreview(undefined)
         setError('')
       }}>Use default illustration</button>}
-      <small>JPG, PNG or WebP up to 5 MB. Images reset on reload.</small>
+      <small>JPG, PNG or WebP up to 5 MB.</small>
       {error && <div role="alert">{error}</div>}
       <footer>
         <button className="button" onClick={close}>Cancel</button>
@@ -88,7 +88,7 @@ function ProductCard({ product, date, edit, history }: {
   const ready = useListReady()
   const [photo, setPhoto] = useState(false)
   const [more, setMore] = useState(false)
-  const { available } = useOrderPreview()
+  const { available, uncounted } = useOrderPreview()
   const { id, name } = product
   const count = id === 'strawberry' || id === 'ginger' ? available[id] : null
   const retail = rateAt(rates, id, 'Retail', date)
@@ -103,7 +103,7 @@ function ProductCard({ product, date, edit, history }: {
       </button>
       <div>
         <h2>{name}</h2>
-        <p className="product-stock">{count === null ? 'Pricing only' : count + (count === 1 ? ' can' : ' cans') + ' available now'}</p>
+        <p className="product-stock">{count === null ? 'Pricing only' : uncounted.some(key => key === id) ? 'Count needed' : count + (count === 1 ? ' can' : ' cans') + ' available now'}</p>
         <p className="product-price">{retail ? <>
           <strong>{perCan(retail)}</strong> / can · Retail
         </> : 'No retail rate'}</p>

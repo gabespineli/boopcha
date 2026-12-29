@@ -269,7 +269,7 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
                 </div>
           )}
         </div>
-        <p>For orders without a flavor, enter total cans only. These orders won’t change stock. Preview changes reset on reload.</p>
+        <p>For orders without a flavor, enter total cans only. These orders won’t change stock.</p>
         <footer>
           {error && <p role="alert" className="form-error">{error}</p>}
           <button type="button" className="button" onClick={close}>Cancel</button>

@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import { PreviewList } from '@/features/dashboard/preview-list'
 import { useOrderPreview } from '@/features/dashboard/order-preview'
+import { useWorkbook } from '@/features/dashboard/workbook'
 import { eventHolds, stock } from '@/features/dashboard/sample'
 import { SheetCell } from '@/features/dashboard/sheet-cell'
 import { usePopoverPosition } from '@/features/dashboard/use-popover-position'
@@ -98,15 +99,16 @@ function Adjustment({ name, label, count, available, onHand, transfer, validate,
 
 export default function Inventory() {
   const [useEmpty, setUseEmpty] = useState(false)
-  const { orders, newSales, available: remaining, empty, editStock } = useOrderPreview()
+  const { orders, newSales, available: remaining, empty, uncounted, editStock } = useOrderPreview()
   const pending = [...newSales.map(sale => sale.order), ...orders].filter(order => !order.fulfilled && order.strawberry + order.ginger > 0)
+  const workbook = useWorkbook()
   const reservations = [
     ...pending.map(order => ({
       source: 'Order #' + order.id, customer: order.customer,
       type: newSales.some(sale => sale.order.id === order.id) ? 'Draft order' : 'Pending order',
       strawberry: order.strawberry, ginger: order.ginger,
     })),
-    ...eventHolds.map(hold => ({ ...hold, customer: '' })),
+    ...(workbook ? [] : eventHolds).map(hold => ({ ...hold, customer: '' })),
   ]
   const balances = stock.map(({ name, group, threshold }) => {
     const held = reservations.flatMap(entry =>
@@ -114,8 +116,9 @@ export default function Inventory() {
     const reserved = held.reduce((sum, item) => sum + item.quantity, 0)
     const available = group ? remaining[group] : empty
     const onHand = available + reserved
-    const status = available > threshold ? 'In stock' : group ? 'Prepare more' : 'Restock cans'
-    return { name, group, count: onHand, held, reserved, available, status }
+    const unknown = uncounted.includes(group ?? 'empty')
+    const status = unknown ? 'Count needed' : available > threshold ? 'In stock' : group ? 'Prepare more' : 'Restock cans'
+    return { name, group, count: onHand, held, reserved, available, status, unknown }
   })
   const rows = balances.map(s => [s.name, s.count, s.reserved, s.available, s.status])
 
@@ -155,7 +158,7 @@ export default function Inventory() {
         return <div className="stock-control"><div className="stock-stepper">
           <button tabIndex={-1} aria-label={'Decrease ' + id + ' ' + label.toLowerCase()}
             disabled={balance.available <= 0} onClick={() => adjust(-1)}><Minus size={14} /></button>
-          <SheetCell label={label + ' ' + id} mode="numeric" value={String(value)} commit={raw => {
+          <SheetCell label={label + ' ' + id} mode="numeric" placeholder="—" value={balance.unknown ? '' : String(value)} commit={raw => {
             if (!/^\d{1,7}$/.test(raw)) return 'Enter a whole count.'
             return adjust(Number(raw) - count)
           }} />

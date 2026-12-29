@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import { useSavedState } from './workbook'
 import { sampleEvents, subtotal, type EventRecord, type EventLine } from './event-model'
 import { cents } from './amount'
 
@@ -52,7 +53,7 @@ const Events = createContext<{
 } | null>(null)
 
 export function EventPreviewProvider({ children }: { children: ReactNode }) {
-  const [events, setEvents] = useState(sampleEvents)
+  const [events, setEvents] = useSavedState('events', sampleEvents)
   const [drafts, setDrafts] = useState<Record<string, EventDraft>>({})
   const changes = Object.values(drafts).map(draft => parseEvent(draft).record)
   const invalid = changes.some(record => !record)

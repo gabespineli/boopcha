@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
+import { useSavedState } from './workbook'
 import { pesos, stock } from './sample'
 
 export type Product = { id: string, name: string, image?: string }
@@ -79,8 +80,8 @@ const Prices = createContext<{
 } | null>(null)
 
 export function PriceProvider({ children }: { children: ReactNode }) {
-  const [products, setProducts] = useState(initialProducts)
-  const [rates, setRates] = useState<Rate[]>(() => initialProducts.flatMap(product =>
+  const [products, setProducts] = useSavedState('products', initialProducts)
+  const [rates, setRates] = useSavedState('rates', () => initialProducts.flatMap(product =>
     sampleRates.map(rate => ({ ...rate, productId: product.id }))))
   function save(rate: Rate) {
     setRates(current => [rate, ...current.filter(r =>

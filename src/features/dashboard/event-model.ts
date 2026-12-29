@@ -24,6 +24,7 @@ const dateFormat = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric',
 })
 export function eventDate(event: EventRecord) {
+  if (event.date.length === 7) return event.date
   return event.end
     ? dateFormat.formatRange(new Date(event.date), new Date(event.end)).replace(/\s+/g, ' ')
     : dateFormat.format(new Date(event.date))

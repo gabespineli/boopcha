@@ -125,8 +125,11 @@ export function AnnualChart({ months, year }: { months: Month[], year: string })
       </div>
       <div className="overview-chart-heading">
         <h2 id="annual-title">{label} by month · {year === 'all' ? 'All years' : year}</h2>
-        <p>{peak ? recorded.length + ' of ' + points.length + ' months recorded · Highest in ' + peak.day + ' (' + pesos(peak.current!) + ')' : 'No monthly figures recorded yet.'}</p>
+        <p>{peak ? recorded.length + ' of ' + points.length + ' months recorded · Highest in ' + peak.day + ' (' + pesos(peak.current!) + ')' : metric === 'result' && months.length
+          ? 'Net is pending until each month has recorded expenses and all missing amounts are entered.'
+          : 'No monthly figures recorded yet.'}</p>
       </div>
+      {months.some(row => row.id.includes('/')) && <p>April–May is included in totals as one combined period and omitted from monthly points.</p>}
       {peak && <MetricChart points={points} label={label} monthly />}
     </section>
   )

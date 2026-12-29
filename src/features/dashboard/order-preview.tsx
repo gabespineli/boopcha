@@ -1,14 +1,17 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useSavedState, useWorkbook } from './workbook'
 import { quoteOrder, usePrices } from './prices'
 import { useEvents } from './event-preview'
 import { activity, eventHolds, sampleOrders, stock } from './sample'
 
 type SampleOrder = typeof sampleOrders[number]
-export type Order = Omit<SampleOrder, 'amounts'> & { amounts?: SampleOrder['amounts'] }
+export type Order = Omit<SampleOrder, 'amounts' | 'channel' | 'fulfilled'> & { channel: string | null, fulfilled: boolean | null, amounts?: SampleOrder['amounts'], placeholder?: boolean, sourceRow?: number }
 export type Expense = {
   date: string
+  sourceRow?: number
+  placeholder?: boolean
   needsPrice?: boolean
   item: string
   amount: number
@@ -32,6 +35,7 @@ type OrderPreview = {
   editStock: (group: StockKey, delta: number) => void
   editing: (active: boolean) => void
   empty: number
+  uncounted: StockKey[]
   addBatch: (batch: Batch) => void
   toggle: (id: number, field: 'paid' | 'fulfilled') => void
 }
@@ -49,8 +53,9 @@ const initial = {
   adjustments: { strawberry: 0, ginger: 0, empty: 0 },
 }
 
-function remaining(orders: Order[], group: 'strawberry' | 'ginger') {
-  const opening = stock.find(item => item.group === group)!.count
+function remaining(orders: Order[], group: 'strawberry' | 'ginger', workbook: boolean, live: boolean) {
+  const opening = live ? 0 : stock.find(item => item.group === group)!.count
+  if (workbook) return opening - orders.reduce((sum, row) => sum + row[group], 0)
   // Starting stock already accounts for the fulfilled sample orders.
   return opening + sampleOrders.reduce((sum, row) => sum + (row.fulfilled ? row[group] : 0), 0)
     - eventHolds.reduce((sum, row) => sum + row[group], 0)
@@ -60,8 +65,11 @@ function remaining(orders: Order[], group: 'strawberry' | 'ginger') {
 export function OrderPreviewProvider({ children }: { children: ReactNode }) {
   const { rates } = usePrices()
   const [newSales, setNewSales] = useState<NewSale[]>([])
-  const [saved, setSaved] = useState(initial)
-  const [draft, setDraft] = useState(initial)
+  const source = useWorkbook()
+  const workbook = !!source
+  const live = !!source?.email
+  const [saved, setSaved] = useSavedState('ledger', initial)
+  const [draft, setDraft] = useState(saved)
   const [typing, editing] = useState(false)
   const { orders, expenses, adjustments } = draft
   const events = useEvents()
@@ -72,10 +80,11 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
   const dirty = newSales.length > 0 || typing || draft !== saved || events.dirty
   const combined = [...newSales.map(sale => sale.order), ...orders]
   const available = {
-    strawberry: remaining(combined, 'strawberry') + adjustments.strawberry,
-    ginger: remaining(combined, 'ginger') + adjustments.ginger,
+    strawberry: remaining(combined, 'strawberry', workbook, live) + (adjustments.strawberry ?? 0),
+    ginger: remaining(combined, 'ginger', workbook, live) + (adjustments.ginger ?? 0),
   }
-  const empty = stock[0].count + adjustments.empty
+  const empty = (live ? 0 : stock[0].count) + (adjustments.empty ?? 0)
+  const uncounted = (Object.keys(adjustments) as StockKey[]).filter(key => adjustments[key] === null)
 
   useEffect(() => {
     if (!dirty) return
@@ -121,24 +130,26 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
         if (sale.order.id !== id) return sale
         const order = { ...sale.order, ...patch }
         if ('cost' in patch || sale.manual) return { order: { ...order, amounts: undefined }, manual: true, needsPrice: false }
-        const quote = quoteOrder(rates, order.channel, order.date, order, order.quantity)
+        const quote = quoteOrder(rates, order.channel ?? '', order.date, order, order.quantity)
         return { order: { ...order, cost: quote.total ?? 0, amounts: quote.amounts },
           manual: false, needsPrice: quote.total === null }
       }))
       return
     }
+    if ('cost' in patch) patch = { ...patch, placeholder: false }
     // A manual price or quantity edit invalidates the original per-flavor amounts.
     const resetSplit = 'cost' in patch || 'quantity' in patch
     setDraft(current => ({ ...current, orders: current.orders.map(order =>
       order.id === id ? { ...order, ...patch, amounts: resetSplit ? undefined : order.amounts } : order) }))
   }
   function editExpense(index: number, patch: Partial<Expense>) {
+    if ('amount' in patch) patch = { ...patch, placeholder: false }
     setDraft(current => ({ ...current, expenses: current.expenses.map((row, i) =>
       i === index ? { ...row, ...patch } : row) }))
   }
   function editStock(group: StockKey, delta: number) {
     setDraft(current => ({ ...current, adjustments: {
-      ...current.adjustments, [group]: current.adjustments[group] + delta,
+      ...current.adjustments, [group]: (current.adjustments[group] ?? 0) + delta,
     } }))
   }
   function toggle(id: number, field: 'paid' | 'fulfilled') {
@@ -146,7 +157,7 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
     editOrder(id, { [field]: !order[field] })
   }
   return (
-    <Preview.Provider value={{ insertExpenses, newSales, insertSale, removeSale, orders, expenses, available, empty, addBatch, toggle, dirty,
+    <Preview.Provider value={{ insertExpenses, newSales, insertSale, removeSale, orders, expenses, available, empty, uncounted, addBatch, toggle, dirty,
       editOrder, editExpense, editStock, editing }}>
       <div className="record-save-dock" data-active={dirty} inert={!dirty}>
         <div className="record-save-bar">

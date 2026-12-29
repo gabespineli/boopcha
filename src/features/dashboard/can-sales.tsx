@@ -1,5 +1,6 @@
 'use client'
 
+import { combinedPeriod } from './regular-totals'
 import { DatePicker, normalizeDates } from './date-picker'
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -64,15 +65,16 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
   const [id, setId] = useState<number | null>(null)
   const detail = orders.find(order => order.id === id)
   const matches = searchRows(normalizeDates(query))
+  const when = (date: string) => date === combinedPeriod ? 'Apr–May 2026'
+    : date.length === 7 ? monthLabel.format(new Date(date)) : dateLabel.format(new Date(date))
   const rows = orders.filter(order => {
     if (!matchesPeriod(order.date)) return false
     if (filter === 'Paid' && !order.paid || filter === 'Unpaid' && order.paid) return false
-    if (filter === 'Fulfilled' && !order.fulfilled || filter === 'Unfulfilled' && order.fulfilled) return false
-    const date = new Date(order.date)
+    if (filter === 'Fulfilled' && !order.fulfilled || filter === 'Unfulfilled' && order.fulfilled !== false) return false
     return matches(order.customer, 'Order #' + order.id, order.channel, order.note,
-      order.date, dateLabel.format(date), monthLabel.format(date),
+      order.date, when(order.date), order.date === combinedPeriod ? 'April May' : monthLabel.format(new Date(order.date)),
       order.quantity + ' cans', pesos(order.cost),
-      order.paid ? 'Paid' : 'Unpaid', order.fulfilled ? 'Fulfilled' : 'Unfulfilled',
+      order.paid ? 'Paid' : 'Unpaid', order.fulfilled === null ? 'Unknown' : order.fulfilled ? 'Fulfilled' : 'Unfulfilled',
       order.strawberry ? 'Strawberry Hibiscus' : '', order.ginger ? 'Ginger Lemon' : '',
       order.strawberry && order.ginger ? 'Mixed' : '', !order.strawberry && !order.ginger ? 'Unspecified' : '')
   })
@@ -141,7 +143,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
               <TableHeader<Key> columns={columns} sort={sort} onSort={setSort} />
               {sections.map(({ group: key, items, shown }) => {
                 const adding = key === 'new'
-                const label = adding ? 'New sales' : monthLabel.format(new Date(key + '-01'))
+                const label = adding ? 'New sales' : key === combinedPeriod ? 'April–May 2026' : monthLabel.format(new Date(key + '-01'))
                 const open = !closed.includes(key)
                 const quantity = items.reduce((sum, row) => sum + row.quantity, 0)
                 const total = items.reduce((sum, row) => sum + row.cost, 0)
@@ -161,10 +163,15 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                 }>
                   {shown.map(order => {
                     function status(field: 'paid' | 'fulfilled') {
+                      if (field === 'fulfilled' && order.fulfilled === null) return <select
+                        aria-label={'Fulfillment for order #' + order.id} value=""
+                        onChange={e => editOrder(order.id, { fulfilled: e.target.value === 'yes' })}>
+                        <option disabled value="">Unknown</option><option value="yes">Fulfilled</option><option value="no">Unfulfilled</option>
+                      </select>
                       const label = field === 'paid' ? 'Paid' : 'Fulfilled'
                       return (
-                        <label className="order-toggle" data-checked={order[field]}>
-                          <input type="checkbox" checked={order[field]} aria-label={label + ' for order #' + order.id}
+                        <label className="order-toggle" data-checked={!!order[field]}>
+                          <input type="checkbox" checked={!!order[field]} aria-label={label + ' for order #' + order.id}
                             onChange={() => toggle(order.id, field)} />
                           {order[field] ? label : field === 'paid' ? 'Unpaid' : 'Unfulfilled'}
                         </label>
@@ -186,14 +193,16 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                             </button>}
                           </div>
                         </td>
-                        <td className="sale-date"><DatePicker sheet required label={'Date #' + order.id}
-                          value={order.date} onChange={date => editOrder(order.id, { date, month: date.slice(0, 7) })} /></td>
+                        <td className="sale-date">{order.date === combinedPeriod || order.date.length === 7 ? when(order.date) : <DatePicker sheet required label={'Date #' + order.id}
+                          value={order.date} onChange={date => editOrder(order.id, { date, month: date.slice(0, 7) })} />}</td>
                         <td className="sale-notes"><OrderNote order={order} /></td>
                         <td className="sale-paid">{status('paid')}</td>
                         <td className="sale-state">{status('fulfilled')}</td>
                         <td className="sale-qty"><OrderQuantity order={order} /></td>
-                        <td className="sale-cost"><SheetCell label={'Cost #' + order.id} value={missingPrice ? '' : String(order.cost / 100)}
-                          mode="decimal" placeholder="Cost" display={missingPrice ? '' : pesos(order.cost)} commit={raw => {
+                        <td className="sale-cost"><SheetCell label={'Cost #' + order.id}
+                          hint={order.placeholder ? 'Missing price in workbook · enter actual cost' : undefined}
+                          value={missingPrice || order.placeholder ? '' : String(order.cost / 100)}
+                          mode="decimal" placeholder="Cost" display={order.placeholder ? 'Missing' : missingPrice ? '' : pesos(order.cost)} commit={raw => {
                             const cost = cents(raw)
                             if (cost === null) return 'Enter a valid peso amount.'
                             editOrder(order.id, { cost })
@@ -211,20 +220,20 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
           <DetailDialog title={'Order #' + detail.id} close={() => setId(null)}>
             <dl className="settings-summary">
               <div><dt>Customer</dt><dd>{detail.customer}</dd></div>
-              <div><dt>Date</dt><dd>{dateLabel.format(new Date(detail.date))}</dd></div>
-              <div><dt>Order total</dt><dd>{pesos(detail.cost)}</dd></div>
-              <div><dt>Order</dt><dd>{detail.quantity} cans · {detail.channel}</dd></div>
+              <div><dt>Date</dt><dd>{when(detail.date)}</dd></div>
+              <div><dt>Order total</dt><dd>{detail.placeholder ? 'Missing' : pesos(detail.cost)}</dd></div>
+              <div><dt>Order</dt><dd>{detail.quantity} cans · {detail.channel ?? 'Unspecified'}</dd></div>
               {detail.strawberry + detail.ginger === 0 ? <div><dt>Flavor</dt><dd>Unspecified</dd></div> : <>
                 <div><dt>Strawberry Hibiscus</dt><dd>{detail.strawberry}</dd></div>
                 <div><dt>Ginger Lemon</dt><dd>{detail.ginger}</dd></div>
               </>}
-              <div><dt>Average per can</dt><dd>{pesos(Math.round(detail.cost / detail.quantity))}</dd></div>
+              <div><dt>Average per can</dt><dd>{detail.placeholder ? 'Missing' : pesos(Math.round(detail.cost / detail.quantity))}</dd></div>
               <div><dt>{detail.paid ? 'Paid' : 'Unpaid'}</dt><dd>
                 <button className="button" onClick={() => toggle(detail.id, 'paid')}>
                   {detail.paid ? 'Mark as unpaid' : 'Mark as paid'}
                 </button>
               </dd></div>
-              <div><dt>{detail.fulfilled ? 'Fulfilled' : 'Unfulfilled'}</dt><dd>
+              <div><dt>{detail.fulfilled === null ? 'Unknown' : detail.fulfilled ? 'Fulfilled' : 'Unfulfilled'}</dt><dd>
                 <button className="button" onClick={() => toggle(detail.id, 'fulfilled')}>
                   {detail.fulfilled ? 'Undo fulfillment' : 'Mark as fulfilled'}
                 </button>
@@ -234,7 +243,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
               <textarea rows={2} value={detail.note} placeholder="Add pricing or order details"
                 onChange={event => editOrder(detail.id, { note: event.target.value })} />
             </label>
-            <p className="sale-note">Sample changes reset on reload. Payment and fulfillment are tracked separately.</p>
+            <p className="sale-note">Payment and fulfillment are tracked separately.</p>
           </DetailDialog>
         )}
       </section>
