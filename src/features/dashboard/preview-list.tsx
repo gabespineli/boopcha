@@ -74,7 +74,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
 
   return (
     <PageFrame width="wide" className="dashboard-stack">
-      <PageHeading title={title} description={description} demoLabel>{actions}</PageHeading>
+      <PageHeading title={title} description={description}>{actions}</PageHeading>
       <section inert={!ready} className="list-surface" aria-label={title}>
         <ListViews label={title + ' views'} options={tabs.map(label => ({ id: label, label }))}
           value={tab} onChange={onTab} />

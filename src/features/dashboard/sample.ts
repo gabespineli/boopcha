@@ -33,7 +33,9 @@ export const sampleOrders = activity.flatMap((day, i) => {
   return splits.map((quantity, j) => {
     const id = 982 + i + j
     const strawberry = id === 1042 ? 8 : id === 1043 ? 4 : Math.ceil(quantity / 2)
+    const unitPrice = day.sales / day.quantity
     return {
+      amounts: { strawberry: strawberry * unitPrice, ginger: (quantity - strawberry) * unitPrice },
       id, note: '', customer: customers[id % customers.length], date: day.date, month: day.month,
       quantity, cost: day.sales * quantity / day.quantity, channel: day.channel,
       strawberry, ginger: quantity - strawberry,

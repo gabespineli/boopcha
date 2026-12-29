@@ -39,8 +39,9 @@ type Range = (typeof ranges)[number]['id']
 
 const actions = [
   { ...dashboardSections.sales, description: 'Review can sales and regular expenses.' },
-  { ...dashboardSections.inventory, description: 'Check empty cans and both flavors.' },
+  { ...dashboardSections.products, description: 'Set can prices and review past rates.' },
   { ...dashboardSections.events, description: 'Compare results by event.' },
+  { ...dashboardSections.inventory, description: 'Check empty cans and both flavors.' },
 ]
 
 export function Overview() {
@@ -58,7 +59,7 @@ export function Overview() {
 
   return (
     <>
-      <PageHeading title="Overview" description="Boopcha" demoLabel />
+      <PageHeading title="Overview" description="Boopcha" />
       <section
         className="panel overview-analytics"
         aria-labelledby="overview-chart-title"

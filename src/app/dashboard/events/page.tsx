@@ -1,74 +1,113 @@
 'use client'
 
-import { useState } from 'react'
-import { ChevronRight, Pencil, Plus } from 'lucide-react'
+import { DatePicker } from '@/features/dashboard/date-picker'
+
+import { useLayoutEffect, useRef, useState } from 'react'
+import { ChevronDown, Plus, X } from 'lucide-react'
 import { PageFrame } from '@/features/dashboard/page-frame'
 import { PageHeading, SearchField, useListReady } from '@/features/dashboard/ui'
-import { TableHeader, type TableSort } from '@/features/dashboard/table-header'
-import { DisclosureBody } from '@/features/dashboard/disclosure-body'
 import { searchRows } from '@/features/dashboard/search'
 import { EventEditor } from '@/features/dashboard/event-editor'
-import { eventDate, eventTotals, subtotal, type EventLine, type EventRecord } from '@/features/dashboard/event-model'
-import { useEvents } from '@/features/dashboard/event-preview'
+import { eventDate, eventTotals } from '@/features/dashboard/event-model'
+import { cents } from '@/features/dashboard/amount'
+import { focusCell, moveCell } from '@/features/dashboard/sheet-cell'
+import { useOrderPreview } from '@/features/dashboard/order-preview'
+import { useEvents, toDraft, parseEvent, type Item } from '@/features/dashboard/event-preview'
 import { pesos } from '@/features/dashboard/sample'
 import './events.css'
 
 const columns = [
   { label: 'Event', sortBy: 'name' },
-  { label: 'Date', sortBy: 'date', className: 'event-date' },
-  { label: 'Revenue', sortBy: 'revenue', className: 'secondary-column' },
-  { label: 'Expenses', sortBy: 'expenses', className: 'secondary-column' },
-  { label: 'Net result', sortBy: 'result', className: 'event-result' },
+  { label: 'Date', sortBy: 'date' },
+  { label: 'Revenue', sortBy: 'revenue' },
+  { label: 'Expenses', sortBy: 'expenses' },
+  { label: 'Net result', sortBy: 'result' },
 ] as const
 type SortKey = typeof columns[number]['sortBy']
 const money = (amount: number | null) => amount === null ? 'Pending' : pesos(amount)
 const monthName = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' })
 
-function Breakdown({ title, lines, cans }: { title: string, lines: EventLine[], cans?: number | null }) {
-  return (
-    <section>
-      <h3>{title}</h3>
-      <dl>
-        {lines.map((line, index) => <div key={index}><dt>{line.label}</dt><dd>{pesos(line.amount)}</dd></div>)}
-        {cans != null && <div><dt>Cans sold</dt><dd>{cans} cans</dd></div>}
-        {!lines.length && <div><dt>No amounts recorded</dt></div>}
-      </dl>
-      <div className="event-sum"><strong>{title === 'Income' ? 'Total income' : 'Total costs'}</strong>
-        <strong>{money(subtotal(lines))}</strong></div>
-    </section>
-  )
+function Breakdown({ title, lines, change }: { title: string, lines: Item[], change: (lines: Item[]) => void }) {
+  const pending = useRef('')
+  const [focused, setFocused] = useState('')
+  const amountField = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    if (focused) amountField.current?.select()
+  }, [focused])
+  function add() {
+    pending.current = crypto.randomUUID()
+    change([...lines, { id: pending.current, label: '', amount: '' }])
+  }
+  return <section data-sheet>
+    <h3>{title}</h3>
+    {lines.map((line, index) => {
+      const amount = cents(line.amount)
+      const update = (patch: Partial<Item>) => change(lines.map(item => item.id === line.id ? { ...item, ...patch } : item))
+      return <div key={line.id} className="event-item" data-sheet-row>
+        <span className="sheet-cell">
+          <input ref={input => {
+            if (input && pending.current === line.id) {
+              pending.current = ''
+              input.focus()
+            }
+          }} aria-label={title + ' description ' + (index + 1)} placeholder="Description"
+            aria-invalid={!line.label.trim()} value={line.label} onMouseDown={focusCell} onFocus={e => e.target.select()}
+            onChange={e => update({ label: e.target.value })} onKeyDown={moveCell} />
+        </span>
+        <span className="sheet-cell">
+          <input aria-label={title + ' amount ' + (index + 1)} inputMode="decimal" placeholder="₱ Amount"
+            aria-invalid={amount === null} value={focused === line.id || amount === null ? line.amount : pesos(amount)}
+            ref={focused === line.id ? amountField : undefined} onMouseDown={focusCell}
+            onFocus={() => setFocused(line.id)} onBlur={() => setFocused('')}
+            onChange={e => update({ amount: e.target.value })} onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && index === lines.length - 1 && amount !== null && line.label.trim()) {
+                e.preventDefault()
+                add()
+              } else moveCell(e)
+            }} />
+        </span>
+        <button aria-label={'Remove ' + title.toLowerCase() + ' item ' + (index + 1)}
+          onClick={() => change(lines.filter(item => item.id !== line.id))}><X size={14} /></button>
+      </div>
+    })}
+    <button className="event-add" aria-label={'Add ' + (title === 'Income' ? 'income' : 'expense') + ' item'} onClick={add}>
+      <Plus size={14} /> Add item
+    </button>
+  </section>
 }
 
 export default function Events() {
-  const { events, save } = useEvents()
+  const { events, save, drafts, update } = useEvents()
+  const { dirty } = useOrderPreview()
   const [month, setMonth] = useState('')
   const ready = useListReady()
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<TableSort<SortKey> | null>(null)
+  const [sort, setSort] = useState('date-desc')
+  const [column, direction] = sort.split('-') as [SortKey, string]
   const [closed, setClosed] = useState<string[]>([])
-  const [editing, setEditing] = useState<EventRecord | 'new' | null>(null)
+  const [adding, setAdding] = useState(false)
   const months = [...new Set(events.map(event => event.date.slice(0, 7)))].sort().reverse()
   const matches = searchRows(query)
   const rows = events.filter(event => event.date.startsWith(month))
-    .map(event => ({ ...event, ...eventTotals(event) }))
+    .map(event => ({ ...event, ...eventTotals(event), record: event }))
     .filter(event => matches(event.name, eventDate(event), monthName.format(new Date(event.date)),
       event.date, event.end, event.cans === null ? null : event.cans + ' cans',
       money(event.expenses), money(event.revenue), money(event.result),
       ...event.costs.concat(event.income).flatMap(line => [line.label, pesos(line.amount)])))
-  if (sort) rows.sort((a, b) => {
-    const left = a[sort.column], right = b[sort.column]
+  if (sort !== 'recent') rows.sort((a, b) => {
+    const left = a[column], right = b[column]
     if (left === null || right === null) return Number(left === null) - Number(right === null)
     const order = typeof left === 'number' ? left - Number(right) : left.localeCompare(String(right))
-    return sort.direction === 'ascending' ? order : -order
+    return direction === 'asc' ? order : -order
   })
   const expanded = rows.some(row => !closed.includes(row.id))
   return (
     <PageFrame width="wide" className="dashboard-stack">
-      <PageHeading title="Events" description="Track costs and income for each event separately from regular can sales." demoLabel>
-        <button className="button primary" onClick={() => setEditing('new')}><Plus size={15} /> Add event</button>
+      <PageHeading title="Events" description="Select a cell to edit. Use Tab or the arrow keys to move between items.">
+        <button className="button primary" disabled={!ready || dirty} onClick={() => setAdding(true)}><Plus size={15} /> Add event</button>
       </PageHeading>
       <section inert={!ready} className="list-surface" aria-label="Events">
-        <div className="table-toolbar">
+        <div className="table-toolbar event-tools">
           <SearchField label="Search events" value={query} count={rows.length} onChange={value => { setQuery(value); setClosed([]) }} />
           <select aria-label="Event month" value={month} onChange={event => {
             setMonth(event.target.value)
@@ -77,57 +116,71 @@ export default function Events() {
             <option value="">All months</option>
             {months.map(id => <option key={id} value={id}>{monthName.format(new Date(id + '-01'))}</option>)}
           </select>
+          <select aria-label="Sort events" value={sort} onChange={event => setSort(event.target.value)}>
+            <option value="recent">Last edited</option>
+            {columns.map(({ label, sortBy }) => <optgroup key={sortBy} label={label}>
+              <option value={sortBy + '-desc'}>{sortBy === 'date' ? 'Newest first' : label + (sortBy === 'name' ? ' Z–A' : ' ↓')}</option>
+              <option value={sortBy + '-asc'}>{sortBy === 'date' ? 'Oldest first' : label + (sortBy === 'name' ? ' A–Z' : ' ↑')}</option>
+            </optgroup>)}
+          </select>
           <button className="button" disabled={!rows.length} onClick={() => setClosed(expanded ? rows.map(row => row.id) : [])}>
             {expanded ? 'Collapse all' : 'Expand all'}
           </button>
         </div>
-        <div className="table-scroll list-scroll">
-          <table className="data-table events-table">
-            <TableHeader<SortKey> columns={columns} sort={sort} onSort={setSort} />
-            {rows.map(row => {
-              const open = !closed.includes(row.id)
-              return (
-                <DisclosureBody key={row.id} label={row.name} open={open} header={
-                  <tr className="record-row">
-                    <td>
-                      <button className="row-link detail-link" aria-expanded={open}
-                        onClick={() => setClosed(open ? [...closed, row.id] : closed.filter(id => id !== row.id))}>
-                        <ChevronRight size={15} aria-hidden="true" />{row.name}
-                      </button>
-                      <small>{eventDate(row)}</small>
-                    </td>
-                    <td className="event-date">{eventDate(row)}</td>
-                    <td className="secondary-column">{money(row.revenue)}</td>
-                    <td className="secondary-column">{money(row.expenses)}</td>
-                    <td className="event-result" data-loss={row.result !== null && row.result < 0}>{money(row.result)}</td>
-                  </tr>
-                }>
-                  <tr className="event-detail">
-                    <td colSpan={columns.length}>
-                      <div className="event-columns">
-                        <Breakdown title="Initial costs" lines={row.costs} />
-                        <Breakdown title="Income" lines={row.income} cans={row.cans} />
-                      </div>
-                      <button className="button" aria-label={'Edit ' + row.name} onClick={() => setEditing(row)}>
-                        <Pencil size={13} /> Edit event
-                      </button>
-                    </td>
-                  </tr>
-                </DisclosureBody>
-              )
-            })}
-          </table>
+        <div className="event-grid">
+          {rows.map(row => {
+            const open = !closed.includes(row.id)
+            const draft = drafts[row.id] ?? toDraft(row.record)
+            const totals = parseEvent(draft)
+            return <article className="event-card" key={row.id} aria-label={row.name}>
+              <header>
+                <div className="event-name sheet-cell">
+                  <input aria-label="Event name" value={draft.name} placeholder="Event name" aria-invalid={!draft.name.trim()}
+                    onMouseDown={focusCell} onFocus={e => e.target.select()} onChange={e => update({ ...draft, name: e.target.value })} />
+                </div>
+                <div className="event-period">
+                  <DatePicker label="Start date" caption="Start" sheet required value={draft.date}
+                    onChange={date => update({ ...draft, date })} />
+                  <DatePicker label="End date" caption="End" sheet value={draft.end} min={draft.date}
+                    onChange={end => update({ ...draft, end })} />
+                </div>
+              </header>
+              {totals.error && <p className="event-error" role="alert">{totals.error}</p>}
+              <dl className="event-metrics">
+                <div><dt>Income</dt><dd>{money(totals.revenue)}</dd></div>
+                <div><dt>Expenses</dt><dd>{money(totals.expenses)}</dd></div>
+                <div><dt>Net result</dt><dd className="event-result" data-loss={totals.result !== null && totals.result < 0}
+                  data-profit={totals.result !== null && totals.result > 0}>{money(totals.result)}</dd></div>
+              </dl>
+              <div className="event-controls">
+                <button className="event-toggle" aria-expanded={open} aria-label={'Breakdown for ' + row.name}
+                onClick={() => setClosed(open ? [...closed, row.id] : closed.filter(id => id !== row.id))}>
+                <ChevronDown size={15} /> Breakdown
+              </button>
+              <label className="sheet-cell event-count">Cans sold
+                <input aria-label="Cans sold" inputMode="numeric" placeholder="—" value={draft.cans}
+                  onMouseDown={focusCell} onFocus={e => e.target.select()} onChange={e => update({ ...draft, cans: e.target.value })} />
+              </label>
+              </div>
+              <div className="event-reveal" inert={!open}>
+                <div><div className="event-detail">
+                  <Breakdown title="Income" lines={draft.income} change={income => update({ ...draft, income })} />
+                  <Breakdown title="Expenses" lines={draft.costs} change={costs => update({ ...draft, costs })} />
+                </div></div>
+              </div>
+            </article>
+          })}
           {!rows.length && <p role="status" className="empty-state">No matching events.</p>}
         </div>
       </section>
-      {editing && <EventEditor initial={editing === 'new' ? undefined : editing} close={() => setEditing(null)}
+      {adding && <EventEditor close={() => setAdding(false)}
         save={record => {
           save(record)
           setMonth('')
           setQuery('')
-          setSort(null)
+          setSort('recent')
           setClosed(closed.filter(id => id !== record.id))
-          setEditing(null)
+          setAdding(false)
           document.getElementById('main-content')?.scrollTo(0, 0)
         }} />}
     </PageFrame>

@@ -1,10 +1,16 @@
 'use client'
 
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import { pesos, stock } from './sample'
+
+export type Product = { id: string, name: string, image?: string }
+const initialProducts: Product[] = stock.flatMap(item => item.group ? [{ id: item.group, name: item.name }] : [])
+
 
 export const channels = ['Retail', 'Wholesale', 'Consignment', 'Custom order']
 export const components = ['Empty can', 'Ingredients', 'Packaging', 'Labor', 'Other'] as const
 export type Rate = {
+  productId: string
   channel: string
   start: string
   size: number
@@ -14,7 +20,7 @@ export type Rate = {
 }
 
 const costs = { 'Empty can': 2000, Ingredients: 3500, Packaging: 1000, Labor: 1500, Other: 500 }
-const sampleRates: Rate[] = [
+const sampleRates: Omit<Rate, 'productId'>[] = [
   { channel: 'Retail', start: '2026-10-01', size: 1, price: 13000, costs,
     note: 'Introductory retail price.' },
   { channel: 'Retail', start: '2026-11-01', size: 1, price: 14000, costs: { ...costs, Ingredients: 4000 },
@@ -25,25 +31,68 @@ const sampleRates: Rate[] = [
     note: 'Starting price for custom quotes.' },
 ]
 
-export function rateAt(rates: Rate[], channel: string, date: string) {
-  return rates.filter(r => r.channel === channel && r.start <= date)
-    .sort((a, b) => b.start.localeCompare(a.start))[0] as Rate | undefined
+export function rateAt(rates: Rate[], productId: string, channel: string, date: string) {
+  let latest: Rate | undefined
+  for (const rate of rates) {
+    if (rate.productId !== productId || rate.channel !== channel || rate.start > date) continue
+    if (!latest || latest.start < rate.start) latest = rate
+  }
+  return latest
 }
 
-export function quote(rate: Rate | undefined, quantity: number) {
-  if (!rate || !Number.isInteger(quantity) || quantity <= 0 || quantity % rate.size) return null
-  const total = quantity / rate.size * rate.price
-  return total <= 99999999999 ? total : null
+type Split = { strawberry: number, ginger: number }
+type Quote = { total: number | null, hint: string, amounts?: Split }
+
+export function quoteOrder(rates: Rate[], channel: string, date: string, counts: Split, quantity: number): Quote {
+  const strawberry = rateAt(rates, 'strawberry', channel, date)
+  const ginger = rateAt(rates, 'ginger', channel, date)
+  const unspecified = !counts.strawberry && !counts.ginger
+  if (unspecified && (strawberry?.price !== ginger?.price || strawberry?.size !== ginger?.size)) {
+    return { total: null, hint: 'Choose flavors or enter a total' }
+  }
+  const lines = [
+    { id: 'strawberry', name: 'Strawberry', rate: strawberry, count: unspecified ? quantity : counts.strawberry },
+    { id: 'ginger', name: 'Ginger', rate: ginger, count: counts.ginger },
+  ] as const
+  const amounts = { strawberry: 0, ginger: 0 }
+  const hints: string[] = []
+  for (const { id, name, rate, count } of lines) {
+    if (!count && !(unspecified && id === 'strawberry')) continue
+    const prefix = unspecified ? '' : name + ' · '
+    if (!rate) return { total: null, hint: prefix + 'No rate for this date and sale type' }
+    if (count % rate.size) return { total: null, hint: prefix + 'Partial pack of ' + rate.size }
+    amounts[id] = count / rate.size * rate.price
+    hints.push(unspecified ? pesos(rate.price) + (rate.size === 1 ? ' per can' : ' per pack of ' + rate.size)
+      : name + ' ' + pesos(amounts[id]))
+  }
+  const total = amounts.strawberry + amounts.ginger
+  if (total > 99999999999) return { total: null, hint: 'Outside price range' }
+  return { total: quantity ? total : null, hint: hints.join(' + '), amounts: unspecified ? undefined : amounts }
 }
 
-const Prices = createContext<{ rates: Rate[], save: (rate: Rate) => void } | null>(null)
+const Prices = createContext<{
+  products: Product[]
+  rates: Rate[]
+  save: (rate: Rate) => void
+  addProduct: (product: Product) => void
+  setImage: (id: string, image?: string) => void
+} | null>(null)
 
 export function PriceProvider({ children }: { children: ReactNode }) {
-  const [rates, setRates] = useState(sampleRates)
+  const [products, setProducts] = useState(initialProducts)
+  const [rates, setRates] = useState<Rate[]>(() => initialProducts.flatMap(product =>
+    sampleRates.map(rate => ({ ...rate, productId: product.id }))))
   function save(rate: Rate) {
-    setRates(current => [rate, ...current.filter(r => r.channel !== rate.channel || r.start !== rate.start)])
+    setRates(current => [rate, ...current.filter(r =>
+      r.productId !== rate.productId || r.channel !== rate.channel || r.start !== rate.start)])
   }
-  return <Prices.Provider value={{ rates, save }}>{children}</Prices.Provider>
+  function addProduct(product: Product) {
+    setProducts(current => [product, ...current])
+  }
+  function setImage(id: string, image?: string) {
+    setProducts(current => current.map(product => product.id === id ? { ...product, image } : product))
+  }
+  return <Prices.Provider value={{ products, rates, save, addProduct, setImage }}>{children}</Prices.Provider>
 }
 
 export function usePrices() {

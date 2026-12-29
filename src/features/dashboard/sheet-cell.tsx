@@ -1,7 +1,14 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useOrderPreview } from './order-preview'
+
+// Preserve the first focus selection. Subsequent clicks position the caret normally.
+export function focusCell(event: MouseEvent<HTMLInputElement>) {
+  if (event.button !== 0 || document.activeElement === event.currentTarget) return
+  event.preventDefault()
+  event.currentTarget.focus()
+}
 
 export function moveCell(event: KeyboardEvent<HTMLInputElement | HTMLButtonElement>) {
   const input = event.currentTarget
@@ -15,8 +22,8 @@ export function moveCell(event: KeyboardEvent<HTMLInputElement | HTMLButtonEleme
     if (event.key === 'ArrowRight' && input.selectionEnd !== input.value.length) return
   }
   event.preventDefault()
-  const table = input.closest('table')!
-  const rows = Array.from(table.querySelectorAll('tr')).map(row =>
+  const table = input.closest('table, [data-sheet]')!
+  const rows = Array.from(table.querySelectorAll('tr, [data-sheet-row]')).map(row =>
     Array.from(row.querySelectorAll<HTMLElement>('.sheet-cell > input, .quantity-trigger')).filter(el => el.offsetWidth))
     .filter(row => row.length)
   const y = rows.findIndex(row => row.includes(input))
@@ -49,7 +56,7 @@ export function SheetCell({ label, value, display = value, commit, mode = 'text'
 
   return (
     <span className="sheet-cell">
-      <input aria-label={label} inputMode={mode} ref={ref} defaultValue={display} title={hint ?? label}
+      <input aria-label={label} onMouseDown={focusCell} inputMode={mode} ref={ref} defaultValue={display} title={hint ?? label}
         onFocus={event => {
           setError('')
           const input = event.currentTarget

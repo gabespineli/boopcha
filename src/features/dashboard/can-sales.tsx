@@ -1,5 +1,7 @@
 'use client'
 
+import { DatePicker, normalizeDates } from './date-picker'
+
 import { useState, type ReactNode } from 'react'
 import { DisclosureBody } from './disclosure-body'
 import { searchRows } from './search'
@@ -29,16 +31,6 @@ const monthLabel = new Intl.DateTimeFormat('en-PH', {
 const dateLabel = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric',
 })
-
-function shortDate(iso: string) {
-  const [year, month, day] = iso.split('-')
-  return [month, day, year].join('/')
-}
-
-function normalizeDates(text: string) {
-  return text.replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g, (_, month, day, year) =>
-    [year, month.padStart(2, '0'), day.padStart(2, '0')].join('-'))
-}
 
 export function CanSales({ title, description, actions, tabs, tab, onTab, controls, matchesPeriod, periodChanged }: {
   title: string
@@ -89,7 +81,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
 
   return (
     <PageFrame width="wide" className="dashboard-stack">
-      <PageHeading title={title} description={description} demoLabel>{actions}</PageHeading>
+      <PageHeading title={title} description={description}>{actions}</PageHeading>
       <section className="list-surface" aria-label={title} inert={!ready}>
         <ListViews label="Sales views" options={tabs.map(label => ({ id: label, label }))} value={tab} onChange={onTab} />
         <div className="table-toolbar sales-tools">
@@ -153,7 +145,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                     return (
                       <tr key={order.id} className="record-row"
                         onClick={event => {
-                          if (!(event.target as Element).closest('button, input, label, .sheet-cell')) setId(order.id)
+                          if (!(event.target as Element).closest('button, input, label, .sheet-cell, .date-field')) setId(order.id)
                         }}>
                         <td className="sale-customer">
                           <div className="customer-cell">
@@ -166,13 +158,8 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                             </button>
                           </div>
                         </td>
-                        <td className="sale-date"><SheetCell label={'Date #' + order.id}
-                          value={shortDate(order.date)} hint="MM/DD/YYYY" commit={raw => {
-                            const date = normalizeDates(raw)
-                            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
-                              new Date(date).toISOString().slice(0, 10) !== date) return 'Use MM/DD/YYYY.'
-                            editOrder(order.id, { date, month: date.slice(0, 7) })
-                          }} /></td>
+                        <td className="sale-date"><DatePicker sheet required label={'Date #' + order.id}
+                          value={order.date} onChange={date => editOrder(order.id, { date, month: date.slice(0, 7) })} /></td>
                         <td className="sale-notes" data-empty={!order.note}>
                           <button type="button" aria-haspopup="dialog" aria-label={'Order note #' + order.id}
                             title={order.note || 'Add note'} onClick={() => setId(order.id)}>

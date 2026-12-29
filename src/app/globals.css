@@ -505,11 +505,6 @@ svg {
   gap: 10px;
   padding-top: 4px;
 }
-.demo-label {
-  white-space: nowrap;
-  color: var(--muted-ink);
-  font-size: 12px;
-}
 .status {
   display: inline-flex;
   flex: none;
@@ -1298,6 +1293,9 @@ div.table-actions {
 .dashboard-stack { grid-template-columns: minmax(0, 1fr); }
 .list-views, .page-heading { flex-wrap: wrap; }
 .detail-dialog .settings-summary { padding: 18px; }
+@container (min-width: 621px) and (max-width: 890px) {
+  .overview-actions ul { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
 @media (max-width: 620px) {
   .overview-chart-controls { flex-wrap: wrap; }
   .overview-metrics { width:100%; }
@@ -1537,11 +1535,11 @@ div.table-actions {
 
 /* Phone workspace */
 #sales-options { display: contents; }
-.mobile-sections, .mobile-demo, .sales-options-button, .mobile-sort, .reservation-split { display: none; }
+.mobile-sections, .sales-options-button, .mobile-sort, .reservation-split { display: none; }
 @media (max-width: 700px) {
   .app-shell:has(.mobile-sections) { grid-template-rows: auto minmax(0, 1fr) auto; }
   .mobile-sections {
-    display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 6px max(4px, env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 4px max(4px, env(safe-area-inset-bottom));
     background: black; color: #fff;
   }
   .mobile-sections a {
@@ -1549,12 +1547,11 @@ div.table-actions {
     gap: 3px; min-height: 52px; border-radius: 10px; font-size: 11px; font-weight: 580;
   }
   .mobile-sections a[aria-current] { color: #ffbead; background: #351820; }
-  .mobile-demo { display: block; margin-right: auto; margin-left: 8px; color: #ffdbd0; font-size: 12px; }
-  .mobile-menu { min-height: 42px; }
+  .mobile-menu { min-height: 42px; margin-left: auto; }
   .dashboard-stack { gap: 10px; }
   .page-heading { flex-direction: row; gap: 6px; align-items: center; }
   .page-heading h1 { font-size: clamp(19px, 5.5vw, 24px); }
-  .page-heading:has(+ .list-surface) > div:first-child > p, .app-shell[data-settings=false] .page-heading .demo-label { display: none; }
+  .page-heading:has(+ .list-surface) > div:first-child > p { display: none; }
   .heading-actions { padding: 0; gap: 6px; }
   .heading-actions .button, .table-toolbar .button { min-height: 38px; padding-inline: 10px; font-size: 13px; }
   .list-views { background: #fff4f0; border-radius: 10px; padding: 2px; gap: 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
@@ -1708,11 +1705,6 @@ div.table-actions {
   :is(.can-sales, .expense-sheet) .table-header { box-shadow: 0 -7px white; }
 }
 
-.fill-cans { display: grid; gap: 14px; padding: 18px; font-size: 14px; }
-.fill-cans label, .fill-cans footer { display: flex; align-items: center; gap: 8px; }
-.fill-cans input { width: 94px; padding: 8px; margin-left: auto; border: 1px solid var(--line); border-radius: 8px; }
-.fill-cans footer { justify-content: flex-end; }
-.fill-cans output { color: var(--muted-ink); }
 
 /* Search stays a single field when filters share the toolbar. */
 .table-search { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -1731,9 +1723,9 @@ div.table-actions {
   .table-search button { width: 28px; }
 }
 tbody[data-expanded=false] > tr:not(:first-child) { pointer-events: none; }
-:is(.month-group, .events-table) button[aria-expanded=true] > svg { transform: rotate(90deg); }
+.month-group button[aria-expanded=true] > svg { transform: rotate(90deg); }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.month-group, .events-table) button[aria-expanded] > svg, .rate-period summary svg {
+  .month-group button[aria-expanded] > svg, .rate-period summary svg {
     transition: transform 170ms ease;
   }
 }

@@ -1,5 +1,7 @@
 'use client'
 
+import { DatePicker } from './date-picker'
+
 import { useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { type EventLine, type EventRecord, subtotal } from './event-model'
@@ -8,10 +10,6 @@ import { DetailDialog } from './ui'
 
 type DraftLine = { id: number, label: string, value: string }
 const blank = (id: number): DraftLine => ({ id, label: '', value: '' })
-function draft(lines: EventLine[]) {
-  return lines.length ? lines.map(({ label, amount }, id) => ({ id, label, value: String(amount / 100) })) : [blank(0)]
-}
-
 function parse(lines: DraftLine[]) {
   const entries: EventLine[] = []
   for (const line of lines) {
@@ -81,38 +79,38 @@ function Lines({ title, lines, change }: {
   )
 }
 
-export function EventEditor({ initial, close, save }: {
-  initial?: EventRecord
+export function EventEditor({ close, save }: {
   close: () => void
   save: (event: EventRecord) => void
 }) {
-  const [costs, setCosts] = useState(() => draft(initial?.costs ?? []))
-  const [income, setIncome] = useState(() => draft(initial?.income ?? []))
-  const [date, setDate] = useState(initial?.date ?? '')
+  const [costs, setCosts] = useState(() => [blank(0)])
+  const [income, setIncome] = useState(() => [blank(0)])
+  const [date, setDate] = useState('')
+  const [end, setEnd] = useState('')
   const [error, setError] = useState('')
   const expenses = parse(costs), receipts = parse(income)
   const spent = expenses && subtotal(expenses), earned = receipts && subtotal(receipts)
   return (
-    <DetailDialog className="event-editor" title={initial ? 'Edit event' : 'Add event'} close={close}>
+    <DetailDialog className="event-editor" title="Add event" close={close}>
       <form onSubmit={e => {
         e.preventDefault()
         const data = new FormData(e.currentTarget)
         const name = String(data.get('name')).trim()
-        const end = String(data.get('end'))
+        if (end && end < date) return setError('End date must be on or after the start date.')
         const cans = String(data.get('cans'))
         if (!name) return setError('Enter an event name.')
         if (!expenses || !receipts) return setError('Each line needs a description and a nonnegative peso amount with up to two decimal places.')
-        save({ name, id: initial?.id ?? crypto.randomUUID(), date, end, cans: cans ? Number(cans) : null,
+        save({ name, id: crypto.randomUUID(), date, end, cans: cans ? Number(cans) : null,
           costs: expenses, income: receipts })
       }}>
-        <label>Event name<input name="name" required defaultValue={initial?.name} placeholder="Weekend market" /></label>
+        <label>Event name<input name="name" required placeholder="Weekend market" /></label>
         <div className="event-dates">
-          <label>Start date<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
-          <label>End date (optional)<input name="end" type="date" min={date} defaultValue={initial?.end} /></label>
+          <DatePicker label="Start date" caption="Start date" required value={date} onChange={setDate} />
+          <DatePicker label="End date" caption="End date (optional)" min={date} value={end} onChange={setEnd} />
         </div>
         <Lines title="Cost" lines={costs} change={setCosts} />
         <Lines title="Income" lines={income} change={setIncome} />
-        <label>Cans sold (optional)<input name="cans" type="number" min="0" max="999999999" step="1" defaultValue={initial?.cans ?? ''} /></label>
+        <label>Cans sold (optional)<input name="cans" type="number" min="0" max="999999999" step="1" /></label>
         <div className="event-sum"><strong>Net result</strong>
           <output>{earned === null || spent === null ? 'Pending' : pesos(earned - spent)}</output>
         </div>

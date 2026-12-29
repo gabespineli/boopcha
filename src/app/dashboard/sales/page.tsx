@@ -1,5 +1,7 @@
 'use client'
 
+import { DatePicker, displayDate } from '@/features/dashboard/date-picker'
+import { useListReady } from '@/features/dashboard/ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { CanSales } from '@/features/dashboard/can-sales'
@@ -17,10 +19,12 @@ const monthLabel = new Intl.DateTimeFormat('en-PH', {
 })
 const yearLabel = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', year: 'numeric' })
 const monthName = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'long' })
-const tabs = ['Can Sales', 'Monthly Expenses', 'Monthly Summary']
+const tabs = ['Sales', 'Expenses', 'Summary']
+const previousTabs = ['Can Sales', 'Monthly Expenses', 'Monthly Summary']
 
 export default function Sales() {
   const search = useSearchParams()
+  const ready = useListReady()
   const { orders, expenses: entries, editExpense, dirty, addBatch } = useOrderPreview()
   const [editor, setEditor] = useState<Batch['kind'] | null>(null)
   const [itemized, setItemized] = useState(true)
@@ -29,7 +33,8 @@ export default function Sales() {
   const months = [...new Set(days.map(day => day.date.slice(0, 7)))].sort().reverse().map(id => ({
     id, label: monthLabel.format(new Date(id + '-01')), days: days.filter(day => day.date.startsWith(id)),
   }))
-  const tab = tabs.find(label => label === search.get('tab')) ?? tabs[0]
+  const requestedTab = search.get('tab') ?? ''
+  const tab = tabs.find(label => label === requestedTab) ?? tabs[previousTabs.indexOf(requestedTab)] ?? tabs[0]
   const currentYear = yearLabel.format(new Date())
   const years = [...new Set([currentYear, ...months.map(({ id }) => id.slice(0, 4))])].sort().reverse()
   // Older links stored both filters in month=YYYY-MM.
@@ -79,8 +84,11 @@ export default function Sales() {
     if (key === 'tab' && value === tab) return
     restoreFocus.current = key === 'tab' ? '.list-views [aria-pressed="true"]'
       : key === 'month' ? 'select[aria-label="Month"]' : 'select[aria-label="Year"]'
-    if (key === 'year' && value !== 'all' && !months.some(({ id }) => id === value + '-' + month)) {
-      updateView({ year: value, month: 'all' })
+    if (key === 'year') {
+      // A second selection can arrive before useSearchParams reflects the last month change.
+      const latest = new URL(window.location.href).searchParams.get('month')?.slice(-2) ?? 'all'
+      const available = months.some(({ id }) => id.endsWith('-' + latest) && (value === 'all' || id.startsWith(value)))
+      updateView({ year: value, month: available ? latest : 'all' })
     } else updateView({ [key]: value })
   }
 
@@ -98,16 +106,16 @@ export default function Sales() {
   }
 
   const common = {
-    title: 'Sales & Expenses',
+    title: 'Orders',
     description: tab === tabs[2] ? 'Regular sales less recorded expenses. Events stay separate.'
       : tab === tabs[1] && !itemized ? 'Choose Edit entries to update individual expenses.'
       : 'Select a cell to edit it. Use Tab or the arrow keys to move between cells.',
     tab, tabs, onTab: (value: string) => setFilter('tab', value),
     actions: <>
-      {tab !== tabs[0] && <button className="button primary" disabled={dirty} onClick={() => setEditor('expense')}>
+      {tab !== tabs[0] && <button className="button primary" disabled={!ready || dirty} onClick={() => setEditor('expense')}>
         <Plus size={15} /> Add expense
       </button>}
-      {tab !== tabs[1] && <button className="button primary" disabled={dirty} onClick={() => setEditor('sale')}>
+      {tab !== tabs[1] && <button className="button primary" disabled={!ready || dirty} onClick={() => setEditor('sale')}>
         <Plus size={15} /> Add sale
       </button>}
     </>,
@@ -132,8 +140,11 @@ export default function Sales() {
       ? [[String(index), entry.quantity ?? '', entry.amount, entry.category, entry.date]] : [])),
     rowLabel: (id: string) => entries[Number(id)].item || entries[Number(id)].category,
     groupLabel: (id: string) => monthLabel.format(new Date(entries[Number(id)].date)),
+    searchFields: (id: string) => [displayDate(entries[Number(id)].date)],
     cell: (id: string, label: string, value: string | number) => {
       const index = Number(id)
+      if (label === 'Date') return <DatePicker sheet required label={'Date row ' + (index + 1)}
+        value={String(value)} onChange={date => editExpense(index, { date })} />
       const raw = label === 'Amount' ? String(Number(value) / 100) : String(value)
       return <SheetCell label={label + ' row ' + (index + 1)} value={raw}
         display={label === 'Amount' ? pesos(Number(value)) : raw || '—'}
@@ -146,10 +157,6 @@ export default function Sales() {
           } else if (label === 'Qty') {
             if (text && !/^[1-9]\d{0,5}$/.test(text)) return 'Use a positive whole number.'
             editExpense(index, { quantity: text ? Number(text) : null })
-          } else if (label === 'Date') {
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || !Number.isFinite(Date.parse(text)) ||
-                new Date(text).toISOString().slice(0, 10) !== text) return 'Use YYYY-MM-DD.'
-            editExpense(index, { date: text })
           } else {
             if (!text) return 'Required.'
             editExpense(index, label === 'Category' ? { category: text } : { item: text })

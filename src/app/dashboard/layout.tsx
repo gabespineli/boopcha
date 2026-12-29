@@ -8,9 +8,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <Suspense fallback={<p role="status">Loading dashboard…</p>}>
       <DashboardShell email="Local preview">
-        <OrderPreviewProvider>
-          <PriceProvider><EventPreviewProvider>{children}</EventPreviewProvider></PriceProvider>
-        </OrderPreviewProvider>
+        <EventPreviewProvider>
+          <OrderPreviewProvider><PriceProvider>{children}</PriceProvider></OrderPreviewProvider>
+        </EventPreviewProvider>
       </DashboardShell>
     </Suspense>
   )

@@ -15,12 +15,10 @@ export function PageHeading({
   title,
   description,
   children,
-  demoLabel = false,
 }: {
   title: string
   description?: string
   children?: ReactNode
-  demoLabel?: boolean
 }) {
   return (
     <PageHeader
@@ -30,14 +28,7 @@ export function PageHeading({
           {description && <p>{description}</p>}
         </>
       }
-      actions={
-        (demoLabel || children) && (
-          <>
-            {demoLabel && <span className="demo-label">Sample data</span>}
-            {children}
-          </>
-        )
-      }
+      actions={children}
     />
   )
 }
@@ -105,7 +96,7 @@ export function SearchField({ label, value, count, onChange }: {
 }
 
 const shortViews: Record<string, string> = {
-  'Monthly Expenses': 'Expenses', 'Monthly Summary': 'Summary', 'Price History': 'History', 'All stock': 'Stock',
+  'All stock': 'Stock',
 }
 
 export function ListViews<T extends string>({

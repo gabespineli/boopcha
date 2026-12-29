@@ -22,7 +22,6 @@ export default function Settings() {
       <dl className="settings-summary">
         {details[section].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
-      <p className="settings-description">Local preview · Sample data</p>
     </PageFrame>
   )
 }

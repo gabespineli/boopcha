@@ -1,9 +1,11 @@
 'use client'
 
+import { DatePicker } from './date-picker'
+
 import { Copy, Plus, X } from 'lucide-react'
 import { useRef, useState, type ClipboardEvent } from 'react'
 import { useOrderPreview, type Batch, type Expense, type Order } from './order-preview'
-import { channels, quote, rateAt, usePrices, type Rate } from './prices'
+import { channels, quoteOrder, usePrices, type Rate } from './prices'
 import { FlavorFields } from './order-quantity'
 import { cents } from './amount'
 import { pesos } from './sample'
@@ -24,19 +26,11 @@ function summarize(row: Line, rates?: Rate[]) {
   const strawberry = valid ? Number(row.strawberry) : 0
   const ginger = valid ? Number(row.ginger) : 0
   const quantity = strawberry + ginger || Number(row.quantity)
-  const rate = rates && rateAt(rates, row.channel, row.date)
-  const suggested = valid ? quote(rate, quantity) : null
+  const quote = valid && rates ? quoteOrder(rates, row.channel, row.date, { strawberry, ginger }, quantity) : null
+  const suggested = quote?.total ?? null
   const amount = row.amount === null ? suggested : cents(row.amount)
   const display = row.amount ?? (suggested === null ? '' : (suggested / 100).toFixed(2))
-  return { row, valid, strawberry, ginger, quantity, rate, suggested, amount, display }
-}
-
-function priceHint(rate: Rate | undefined, quantity: number, suggested: number | null, manual: boolean) {
-  const action = manual ? 'manual cost' : 'enter cost'
-  if (!rate) return 'No rate for this date and sale type · ' + action
-  if (quantity % rate.size) return 'Partial pack of ' + rate.size + ' · ' + action
-  if (quantity > 0 && suggested === null) return 'Outside price range · ' + action
-  return pesos(rate.price) + (rate.size === 1 ? ' per can' : ' per pack of ' + rate.size)
+  return { row, valid, strawberry, ginger, quantity, quote, suggested, amount, display }
 }
 
 export function BatchEditor({ kind, matchesPeriod, close, save }: {
@@ -127,6 +121,7 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
       if (sale) {
         sales.push({
           customer: name, note: row.note.trim(), cost: amount, quantity, date: row.date, month: row.date.slice(0, 7),
+          amounts: row.amount === null ? line.quote?.amounts : undefined,
           channel: row.channel, strawberry, ginger, paid: row.paid, fulfilled: row.fulfilled,
         })
       } else {
@@ -153,7 +148,7 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
         <datalist id="batch-options">
           {(sale ? customers : categories).map(value => <option key={value} value={value} />)}
         </datalist>
-        {lines.map(({ row, rate, suggested, display, quantity, strawberry, ginger, valid }, index) => {
+        {lines.map(({ row, quote, suggested, display, quantity, strawberry, ginger, valid }, index) => {
           const n = index + 1
           const hasBreakdown = !valid || strawberry + ginger > 0
           function update(patch: Partial<Line>) {
@@ -188,7 +183,7 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
                     ref={node => { if (node && focus.current === row.id) { node.focus(); focus.current = null } }}
                     value={row.name} onChange={e => update({ name: e.target.value })} />
                 </label>
-                <label>Date<input type="date" value={row.date} onChange={e => update({ date: e.target.value })} /></label>
+                <DatePicker label="Date" caption="Date" value={row.date} onChange={date => update({ date })} />
                 {sale && <>
                   <label>Sale type
                     <select aria-label={'Sale type ' + n} value={row.channel} onChange={e => update({ channel: e.target.value })}>
@@ -215,7 +210,8 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
                 <div className="batch-rate">
                   {!valid ? <span className="form-error">Enter whole, nonnegative counts.</span>
                     : !row.date ? 'Choose a date for pricing'
-                    : priceHint(rate, quantity, suggested, !!row.amount)}
+                    : quote?.hint}
+                  {valid && row.date && quantity > 0 && suggested === null && !row.amount && (strawberry || ginger) > 0 && ' · Enter cost'}
                   {row.amount !== null && suggested !== null &&
                     <button type="button" onClick={() => update({ amount: null })}>Use {pesos(suggested)}</button>}
                 </div>

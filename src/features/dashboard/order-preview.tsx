@@ -1,9 +1,11 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useEvents } from './event-preview'
 import { activity, eventHolds, sampleOrders, stock } from './sample'
 
-export type Order = typeof sampleOrders[number]
+type SampleOrder = typeof sampleOrders[number]
+export type Order = Omit<SampleOrder, 'amounts'> & { amounts?: SampleOrder['amounts'] }
 export type Expense = {
   date: string
   category: string
@@ -38,7 +40,7 @@ const initialExpenses: Expense[] = activity.map(day => ({
 })).reverse()
 type StockKey = 'strawberry' | 'ginger' | 'empty'
 const initial = {
-  orders: sampleOrders, expenses: initialExpenses,
+  orders: sampleOrders as Order[], expenses: initialExpenses,
   adjustments: { strawberry: 0, ginger: 0, empty: 0 },
 }
 
@@ -55,7 +57,8 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState(initial)
   const [typing, editing] = useState(false)
   const { orders, expenses, adjustments } = draft
-  const dirty = typing || draft !== saved
+  const events = useEvents()
+  const dirty = typing || draft !== saved || events.dirty
   const available = {
     strawberry: remaining(orders, 'strawberry') + adjustments.strawberry,
     ginger: remaining(orders, 'ginger') + adjustments.ginger,
@@ -80,8 +83,10 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
     setDraft(next)
   }
   function editOrder(id: number, patch: Partial<Omit<Order, 'id'>>) {
+    // A manual price or quantity edit invalidates the original per-flavor amounts.
+    const resetSplit = 'cost' in patch || 'quantity' in patch
     setDraft(current => ({ ...current, orders: current.orders.map(order =>
-      order.id === id ? { ...order, ...patch } : order) }))
+      order.id === id ? { ...order, ...patch, amounts: resetSplit ? undefined : order.amounts } : order) }))
   }
   function editExpense(index: number, patch: Partial<Expense>) {
     setDraft(current => ({ ...current, expenses: current.expenses.map((row, i) =>
@@ -101,10 +106,10 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
       editOrder, editExpense, editStock, editing }}>
       <div className="record-save-dock" data-active={dirty} inert={!dirty}>
         <div className="record-save-bar">
-          <span role="status">Unsaved changes</span>
+          <span role="status">{events.invalid ? 'Check event fields' : 'Unsaved changes'}</span>
           <div className="record-actions">
-            <button className="button" onClick={() => { setDraft(saved); editing(false) }}>Discard</button>
-            <button className="button primary" onClick={() => { setSaved(draft); editing(false) }}>Save</button>
+            <button className="button" onClick={() => { events.discard(); setDraft(saved); editing(false) }}>Discard</button>
+            <button className="button primary" disabled={events.invalid} onClick={() => { events.commit(); setSaved(draft); editing(false) }}>Save</button>
           </div>
         </div>
       </div>

@@ -1,11 +1,12 @@
-import { House, ReceiptText, Package, CalendarDays, Settings, UserRound, Bell } from 'lucide-react'
+import { House, ReceiptText, Tags, Package, CalendarDays, Settings, UserRound, Bell } from 'lucide-react'
 
 export const settingsPath = '/dashboard/settings'
 export const dashboardSections = {
   overview: { name: 'Overview', path: '/dashboard', icon: House },
-  sales: { name: 'Sales & Expenses', path: '/dashboard/sales', icon: ReceiptText },
-  inventory: { name: 'Can Inventory', path: '/dashboard/inventory', icon: Package },
+  sales: { name: 'Orders', path: '/dashboard/sales', icon: ReceiptText },
   events: { name: 'Events', path: '/dashboard/events', icon: CalendarDays },
+  products: { name: 'Products', path: '/dashboard/products', icon: Tags },
+  inventory: { name: 'Inventory', path: '/dashboard/inventory', icon: Package },
 }
 
 export const settingsSections = {
