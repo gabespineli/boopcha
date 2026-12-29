@@ -35,12 +35,13 @@ export function moveCell(event: KeyboardEvent<HTMLInputElement | HTMLButtonEleme
   else if (event.key === 'Enter') input.blur()
 }
 
-export function SheetCell({ label, value, display = value, commit, mode = 'text', hint }: {
+export function SheetCell({ label, value, display = value, commit, mode = 'text', hint, placeholder }: {
   label: string
   value: string
   display?: string
   mode?: 'text' | 'numeric' | 'decimal'
   hint?: string
+  placeholder?: string
   commit: (value: string) => string | void
 }) {
   const { editing } = useOrderPreview()
@@ -56,7 +57,7 @@ export function SheetCell({ label, value, display = value, commit, mode = 'text'
 
   return (
     <span className="sheet-cell">
-      <input aria-label={label} onMouseDown={focusCell} inputMode={mode} ref={ref} defaultValue={display} title={hint ?? label}
+      <input placeholder={placeholder} aria-label={label} onMouseDown={focusCell} inputMode={mode} ref={ref} defaultValue={display} title={hint ?? label}
         onFocus={event => {
           setError('')
           const input = event.currentTarget

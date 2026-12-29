@@ -3,6 +3,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { PageFrame } from './page-frame'
+import { useRowWindow } from './row-window'
 import { DisclosureBody } from './disclosure-body'
 import { searchRows } from './search'
 import { TableHeader, type TableSort } from './table-header'
@@ -19,7 +20,7 @@ function columnClass(label: string) {
     ? 'secondary-column' : undefined
 }
 
-export function PreviewList({ title, description, actions, tabs, tab, onTab, columns, rows, format, controls, searchFields, rowLabel = String, groupLabel, extraDetails, cell, tableClass }: {
+export function PreviewList({ title, description, actions, tabs, tab, onTab, columns, rows, format, controls, searchFields, rowLabel = String, groupLabel, extraDetails, cell, tableClass, incremental }: {
   title: string
   description: string
   actions?: ReactNode
@@ -34,6 +35,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
   rowLabel?: (id: string) => string
   groupLabel?: (id: string) => string
   tableClass?: string
+  incremental?: boolean
   cell?: (id: string, label: string, value: Value) => ReactNode
   extraDetails?: (id: string) => ReactNode
 }) {
@@ -72,6 +74,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
     }
   }
 
+  const { sections, loader } = useRowWindow([...groups], collapsed, JSON.stringify([query, sort]), !!incremental)
   return (
     <PageFrame width="wide" className="dashboard-stack">
       <PageHeading title={title} description={description}>{actions}</PageHeading>
@@ -87,7 +90,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
             <table className={'data-table ' + (tableClass ?? '')}>
               <TableHeader columns={columns.map(label => ({ label, sortBy: label, className: columnClass(label) }))}
                 sort={sort} onSort={setSort} />
-              {Array.from(groups, ([group, items]) => {
+              {sections.map(({ group, items, shown }) => {
                 const open = !collapsed.includes(group)
                 return (
                   <DisclosureBody key={group} label={group || undefined} open={open} header={group && (
@@ -102,7 +105,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
                         </th>
                       </tr>
                   )}>
-                    {items.map(row => {
+                    {shown.map(row => {
                       const id = String(row[0])
                       return (
                         <tr className="record-row" key={id}>
@@ -121,6 +124,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
                 )
               })}
             </table>
+            {loader}
           </div>
         ) : <p className="empty-state" role="status">No matching records.</p>}
         {detail && (

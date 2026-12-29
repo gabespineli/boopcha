@@ -25,6 +25,8 @@ const columns = [
 ] as const
 type SortKey = typeof columns[number]['sortBy']
 const money = (amount: number | null) => amount === null ? 'Pending' : pesos(amount)
+const yearLabel = new Intl.DateTimeFormat('en-PH', { year: 'numeric', timeZone: 'Asia/Manila' })
+const monthLabel = new Intl.DateTimeFormat('en-PH', { month: 'long', timeZone: 'Asia/Manila' })
 const monthName = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' })
 
 function Breakdown({ title, lines, change }: { title: string, lines: Item[], change: (lines: Item[]) => void }) {
@@ -79,16 +81,20 @@ function Breakdown({ title, lines, change }: { title: string, lines: Item[], cha
 export default function Events() {
   const { events, save, drafts, update } = useEvents()
   const { dirty } = useOrderPreview()
-  const [month, setMonth] = useState('')
+  const currentYear = yearLabel.format(new Date())
+  const [year, setYear] = useState(currentYear)
+  const [month, setMonth] = useState('all')
   const ready = useListReady()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('date-desc')
   const [column, direction] = sort.split('-') as [SortKey, string]
-  const [closed, setClosed] = useState<string[]>([])
+  const [opened, setOpened] = useState<string[] | null>(null)
   const [adding, setAdding] = useState(false)
-  const months = [...new Set(events.map(event => event.date.slice(0, 7)))].sort().reverse()
+  const years = [...new Set([currentYear, ...events.map(event => event.date.slice(0, 4))])].sort().reverse()
+  const inYear = events.filter(event => year === 'all' || event.date.startsWith(year))
+  const months = [...new Set(inYear.map(event => event.date.slice(5, 7)))].sort().reverse()
   const matches = searchRows(query)
-  const rows = events.filter(event => event.date.startsWith(month))
+  const rows = inYear.filter(event => month === 'all' || event.date.slice(5, 7) === month)
     .map(event => ({ ...event, ...eventTotals(event), record: event }))
     .filter(event => matches(event.name, eventDate(event), monthName.format(new Date(event.date)),
       event.date, event.end, event.cans === null ? null : event.cans + ' cans',
@@ -100,7 +106,9 @@ export default function Events() {
     const order = typeof left === 'number' ? left - Number(right) : left.localeCompare(String(right))
     return direction === 'asc' ? order : -order
   })
-  const expanded = rows.some(row => !closed.includes(row.id))
+  const newest = rows.reduce<typeof rows[number] | undefined>((latest, row) =>
+    !latest || row.date > latest.date ? row : latest, undefined)
+  const visible = opened ?? (newest ? [newest.id] : [])
   return (
     <PageFrame width="wide" className="dashboard-stack">
       <PageHeading title="Events" description="Select a cell to edit. Use Tab or the arrow keys to move between items.">
@@ -108,13 +116,22 @@ export default function Events() {
       </PageHeading>
       <section inert={!ready} className="list-surface" aria-label="Events">
         <div className="table-toolbar event-tools">
-          <SearchField label="Search events" value={query} count={rows.length} onChange={value => { setQuery(value); setClosed([]) }} />
+          <SearchField label="Search events" value={query} count={rows.length} onChange={value => { setQuery(value); setOpened(null) }} />
           <select aria-label="Event month" value={month} onChange={event => {
             setMonth(event.target.value)
-            setClosed([])
+            setOpened(null)
           }}>
-            <option value="">All months</option>
-            {months.map(id => <option key={id} value={id}>{monthName.format(new Date(id + '-01'))}</option>)}
+            <option value="all">All months</option>
+            {months.map(id => <option key={id} value={id}>{monthLabel.format(new Date('2000-' + id + '-01'))}</option>)}
+          </select>
+          <select aria-label="Event year" value={year} onChange={event => {
+            const next = event.target.value
+            setYear(next)
+            if (!events.some(item => (next === 'all' || item.date.startsWith(next)) && item.date.slice(5, 7) === month)) setMonth('all')
+            setOpened(null)
+          }}>
+            <option value="all">All years</option>
+            {years.map(value => <option key={value} value={value}>{value}</option>)}
           </select>
           <select aria-label="Sort events" value={sort} onChange={event => setSort(event.target.value)}>
             <option value="recent">Last edited</option>
@@ -123,13 +140,10 @@ export default function Events() {
               <option value={sortBy + '-asc'}>{sortBy === 'date' ? 'Oldest first' : label + (sortBy === 'name' ? ' A–Z' : ' ↑')}</option>
             </optgroup>)}
           </select>
-          <button className="button" disabled={!rows.length} onClick={() => setClosed(expanded ? rows.map(row => row.id) : [])}>
-            {expanded ? 'Collapse all' : 'Expand all'}
-          </button>
         </div>
         <div className="event-grid">
           {rows.map(row => {
-            const open = !closed.includes(row.id)
+            const open = visible.includes(row.id)
             const draft = drafts[row.id] ?? toDraft(row.record)
             const totals = parseEvent(draft)
             return <article className="event-card" key={row.id} aria-label={row.name}>
@@ -154,7 +168,7 @@ export default function Events() {
               </dl>
               <div className="event-controls">
                 <button className="event-toggle" aria-expanded={open} aria-label={'Breakdown for ' + row.name}
-                onClick={() => setClosed(open ? [...closed, row.id] : closed.filter(id => id !== row.id))}>
+                onClick={() => setOpened(open ? visible.filter(id => id !== row.id) : [...visible, row.id])}>
                 <ChevronDown size={15} /> Breakdown
               </button>
               <label className="sheet-cell event-count">Cans sold
@@ -176,10 +190,11 @@ export default function Events() {
       {adding && <EventEditor close={() => setAdding(false)}
         save={record => {
           save(record)
-          setMonth('')
+          setMonth('all')
+          setYear(record.date.slice(0, 4))
           setQuery('')
           setSort('recent')
-          setClosed(closed.filter(id => id !== record.id))
+          setOpened([record.id])
           setAdding(false)
           document.getElementById('main-content')?.scrollTo(0, 0)
         }} />}

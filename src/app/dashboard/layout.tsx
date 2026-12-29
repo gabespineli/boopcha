@@ -1,3 +1,5 @@
+import { ShellSkeleton } from './skeleton'
+import './skeleton.css'
 import { Suspense, type ReactNode } from 'react'
 import { OrderPreviewProvider } from '@/features/dashboard/order-preview'
 import { EventPreviewProvider } from '@/features/dashboard/event-preview'
@@ -6,10 +8,10 @@ import { DashboardShell } from '@/features/dashboard/shell'
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<p role="status">Loading dashboard…</p>}>
+    <Suspense fallback={<ShellSkeleton />}>
       <DashboardShell email="Local preview">
         <EventPreviewProvider>
-          <OrderPreviewProvider><PriceProvider>{children}</PriceProvider></OrderPreviewProvider>
+          <PriceProvider><OrderPreviewProvider>{children}</OrderPreviewProvider></PriceProvider>
         </EventPreviewProvider>
       </DashboardShell>
     </Suspense>

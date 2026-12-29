@@ -97,9 +97,9 @@ export function OrderQuantity({ order }: { order: Order }) {
   return <div className="sheet-cell order-quantity">
     <button ref={trigger} type="button" className="quantity-trigger" popoverTarget={id} aria-haspopup="dialog"
       aria-label={'Order #' + order.id + ', ' + order.quantity + (order.quantity === 1 ? ' can' : ' cans')} onKeyDown={moveCell}>
-      {order.quantity} {order.quantity === 1 ? 'can' : 'cans'} <ChevronDown size={13} aria-hidden="true" />
+      {order.quantity ? order.quantity + (order.quantity === 1 ? ' can' : ' cans') : 'Add cans'} <ChevronDown size={13} aria-hidden="true" />
     </button>
-    <div ref={panel} id={id} popover="auto" role="dialog" className="quantity-panel" aria-label={'Order breakdown #' + order.id}
+    <div ref={panel} id={id} popover="auto" role="dialog" className="order-panel quantity-panel" aria-label={'Order breakdown #' + order.id}
       onToggle={event => {
         if (event.newState === 'open') {
           const first = event.currentTarget.querySelector('input')

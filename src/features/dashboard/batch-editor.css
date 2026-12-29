@@ -20,14 +20,6 @@
   border-radius: 7px;
 }
 .sale-grid { grid-template-columns: 1.1fr 1.1fr 1fr 1fr; }
-.sale-grid > :first-child { grid-column: span 2; }
-.sale-grid .quantity-line { grid-template-rows: 1fr auto; }
-.sale-grid .quantity-stepper { justify-content: space-between; }
-.sale-grid .quantity-stepper input:not([type=checkbox]) {
-  flex: 1; text-align: center; padding: 0; border: 0; background: #fff7f3; font-weight: 600;
-}
-.sale-grid .quantity-stepper button { flex-shrink: 0; }
-.sale-grid input[readonly] { background: #fff7f3; font-weight: 600; }
 .batch-rate { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 5px; color: var(--muted-ink); font-size: 12px; }
 .batch-rate button { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .batch-options > input:not([type=checkbox]) { flex: 1 1 180px; }
@@ -40,8 +32,6 @@
   .batch-editor form { padding-inline: 12px; }
   .batch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .batch-editor fieldset { padding-inline: 9px; }
-  .sale-grid .quantity-stepper button { width: 36px; height: 38px; }
-  .sale-grid input:not([type=checkbox]), .sale-grid select { font-size: 16px; min-height: 40px; }
 }
 @media (max-width: 450px) {
   .batch-editor output { width: 100%; }
@@ -49,6 +39,69 @@
 }
 
 @media (max-width: 350px) {
-  .sale-grid .date-entry input { padding-inline: 4px; font-size: 14px; }
-  .sale-grid .quantity-stepper button { width: 32px; }
+}
+
+.expense-lines { display: grid; gap: 12px; }
+.expense-lines fieldset { display: flex; flex-direction: column; }
+.expense-lines .batch-heading { order: -1; }
+.batch-editor.batch-sales { width: min(1240px, 100vw - 24px); }
+.batch-scroll {
+  --columns: 34px minmax(144px, 1.5fr) 126px 123px 100px 100px 57px 96px 48px 65px minmax(106px, 1fr) 58px;
+  max-height: 52dvh; overflow: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-radius: 10px; scroll-padding-top: 40px;
+}
+.batch-sales .batch-columns, .batch-sales fieldset {
+  display: grid; grid-template-columns: var(--columns); align-items: stretch;
+  min-width: 1057px; padding: 0; border: 0; border-radius: 0;
+}
+.batch-sales fieldset { border-top: 1px solid var(--line); }
+.batch-columns {
+  position: sticky; top: 0; z-index: 2; background: #fff3ed; color: var(--muted-ink);
+  font-size: 12px; font-weight: 600;
+}
+.batch-columns span, .batch-index { padding: 10px 0; text-align: center; }
+.batch-columns span:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(11)) { text-align: left; padding-left: 8px; }
+.batch-index { color: var(--muted-ink); font-size: 12px; }
+.batch-sales fieldset:focus-within { background: #fff8f5; }
+.batch-sales fieldset:focus-within .batch-index { color: var(--accent); font-weight: 650; background: #ffe9e2; }
+.batch-sales .sale-grid, .batch-sales .batch-options { display: contents; }
+.batch-sales .sale-grid > label, .batch-sales .quantity-line, .batch-sales .date-field,
+.batch-sales .order-toggle, .batch-sales .batch-options > input, .batch-sales .batch-heading {
+  border-left: 1px solid #f5e9e6; border-radius: 0; margin: 0; min-width: 0;
+}
+.batch-sales .sale-grid > label, .batch-sales .quantity-line { display: flex; align-items: center; font-size: 0; gap: 0; }
+.batch-sales .quantity-line label { display: none; }
+.batch-sales .quantity-stepper { width: 100%; border: none; }
+.batch-sales .quantity-stepper button { flex: none; width: 23px; height: 32px; color: var(--muted-ink); }
+.batch-sales .quantity-stepper input:not([type=checkbox]) { padding: 0; }
+.batch-sales fieldset input:not([type=checkbox]), .batch-sales fieldset select {
+  background: transparent; padding: 6px 7px; min-height: 40px; border: none; border-radius: 0;
+  font-size: 13px; font-variant-numeric: tabular-nums; scroll-margin: 1px;
+}
+.batch-sales fieldset .date-entry input[type=text] { padding-right: 29px; }
+.batch-sales fieldset select { padding-right: 23px; }
+.batch-sales fieldset input:is([inputmode=numeric],[inputmode=decimal]) { text-align: center; appearance: textfield; }
+.batch-sales input::-webkit-inner-spin-button { appearance: none; }
+.batch-sales fieldset input[readonly] { background: #fff7f3; font-weight: 600; }
+.batch-sales .order-toggle { font-size: 0; background: none; justify-content: center; gap: 0; padding: 0; }
+.batch-sales .order-toggle input { height: 16px; width: 16px; }
+.batch-sales .batch-heading { gap: 0; flex-wrap: nowrap; justify-content: center; }
+.batch-sales .control-button { width: 26px; height: 32px; border: 0; color: var(--muted-ink); }
+.batch-sales fieldset :is(input:not([type=checkbox]),select):focus {
+  outline: 2px solid var(--accent); outline-offset: -2px; background: white;
+}
+.batch-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.batch-tools .batch-rate { margin: 0 0 0 auto; flex-wrap: wrap; }
+@media (max-width: 690px) {
+  .batch-sales form { padding-inline: 10px; }
+  .batch-sales .batch-scroll { max-height: 45dvh; scroll-padding-left: 34px; }
+  .batch-sales .batch-columns span:first-child, .batch-sales .batch-index {
+    position: sticky; left: 0; background: #fff3ed; z-index: 1;
+  }
+  .batch-sales .batch-columns, .batch-sales fieldset {
+    min-width: 1017px;
+    grid-template-columns: 34px 104px 126px 123px 100px 100px 57px 96px 48px 65px 106px 58px;
+  }
+  .batch-sales .batch-tools .batch-rate { margin: 0; }
+  .batch-sales fieldset input:not([type=checkbox]), .batch-sales fieldset select { min-height: 44px; }
 }

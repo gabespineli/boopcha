@@ -2,14 +2,16 @@
 
 import { DatePicker, normalizeDates } from './date-picker'
 
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useRowWindow } from './row-window'
 import { DisclosureBody } from './disclosure-body'
 import { searchRows } from './search'
-import { ChevronRight, SlidersHorizontal } from 'lucide-react'
+import { ChevronRight, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { PageFrame } from './page-frame'
 import { DetailDialog, ListViews, PageHeading, SearchField, useListReady } from './ui'
 import { TableHeader, type TableSort } from './table-header'
 import { useOrderPreview } from './order-preview'
+import { OrderNote } from './order-note'
 import { OrderQuantity } from './order-quantity'
 import { SheetCell } from './sheet-cell'
 import { cents } from './amount'
@@ -32,7 +34,7 @@ const dateLabel = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric',
 })
 
-export function CanSales({ title, description, actions, tabs, tab, onTab, controls, matchesPeriod, periodChanged }: {
+export function CanSales({ title, description, actions, tabs, tab, onTab, controls, matchesPeriod, periodChanged, periodKey, saleDate }: {
   title: string
   description: string
   actions?: ReactNode
@@ -42,8 +44,17 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
   controls: ReactNode
   matchesPeriod: (date: string) => boolean
   periodChanged: boolean
+  periodKey: string
+  saleDate: string
 }) {
-  const { orders, toggle, editOrder } = useOrderPreview()
+  const { orders, toggle, editOrder, newSales, insertSale, removeSale } = useOrderPreview()
+  const table = useRef<HTMLTableElement>(null)
+  const focusNew = useRef(false)
+  useLayoutEffect(() => {
+    if (!focusNew.current) return
+    focusNew.current = false
+    table.current?.querySelector<HTMLInputElement>('.new-sale .customer-cell input')?.focus()
+  }, [newSales])
   const [closed, setClosed] = useState<string[]>([])
   const ready = useListReady()
   const [query, setQuery] = useState('')
@@ -79,9 +90,25 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
   const months = [...groups.keys()].sort()
   if (sort?.column !== 'date' || sort.direction !== 'ascending') months.reverse()
 
+  if (newSales.length) {
+    months.unshift('new')
+    groups.set('new', newSales.map(sale => sale.order))
+  }
+  const { sections, loader } = useRowWindow(
+    months.map(key => [key, groups.get(key)!]), closed, JSON.stringify([query, filter, sort, periodKey]),
+  )
   return (
     <PageFrame width="wide" className="dashboard-stack">
-      <PageHeading title={title} description={description}>{actions}</PageHeading>
+      <PageHeading title={title} description={description}>{actions}
+        <button type="button" className="button primary" disabled={!ready} onClick={() => {
+          focusNew.current = true
+          setClosed([])
+          setFilter('All statuses')
+          setQuery('')
+          setSort(null)
+          insertSale(saleDate)
+        }}><Plus size={15} /> Add sale</button>
+      </PageHeading>
       <section className="list-surface" aria-label={title} inert={!ready}>
         <ListViews label="Sales views" options={tabs.map(label => ({ id: label, label }))} value={tab} onChange={onTab} />
         <div className="table-toolbar sales-tools">
@@ -107,17 +134,17 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
             </select>
           </div>
         </div>
-        {rows.length ? (
+        {months.length ? (
           <div className="table-scroll">
-            <table className="data-table can-sales">
+            <table ref={table} className="data-table can-sales">
               <TableHeader<Key> columns={columns} sort={sort} onSort={setSort} />
-              {months.map(key => {
-                const items = groups.get(key)!
-                const label = monthLabel.format(new Date(key + '-01'))
+              {sections.map(({ group: key, items, shown }) => {
+                const adding = key === 'new'
+                const label = adding ? 'New sales' : monthLabel.format(new Date(key + '-01'))
                 const open = !closed.includes(key)
                 const quantity = items.reduce((sum, row) => sum + row.quantity, 0)
                 const total = items.reduce((sum, row) => sum + row.cost, 0)
-                return <DisclosureBody key={key} label={label} open={open} header={
+                return <DisclosureBody key={key} label={label} open={open} header={adding ? null :
                   <tr className="month-group">
                     <th scope="rowgroup" colSpan={columns.length - 2}>
                       <button type="button" aria-expanded={open} onClick={() => {
@@ -131,7 +158,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                     <td className="sale-cost">{pesos(total)}</td>
                   </tr>
                 }>
-                  {items.map(order => {
+                  {shown.map(order => {
                     function status(field: 'paid' | 'fulfilled') {
                       const label = field === 'paid' ? 'Paid' : 'Fulfilled'
                       return (
@@ -142,35 +169,30 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                         </label>
                       )
                     }
+                    const missingPrice = adding && newSales.find(sale => sale.order.id === order.id)?.needsPrice
                     return (
-                      <tr key={order.id} className="record-row"
-                        onClick={event => {
-                          if (!(event.target as Element).closest('button, input, label, .sheet-cell, .date-field')) setId(order.id)
-                        }}>
+                      <tr key={order.id} className={adding ? 'record-row new-sale' : 'record-row'}>
                         <td className="sale-customer">
                           <div className="customer-cell">
-                            <SheetCell label={'Customer #' + order.id} value={order.customer} commit={customer => {
+                            <SheetCell placeholder="Customer" label={'Customer #' + order.id} value={order.customer} commit={customer => {
                               if (!customer) return 'Enter a customer.'
                               editOrder(order.id, { customer })
                             }} />
+                            {adding ? <button className="remove-sale" aria-label={'Remove sale #' + order.id}
+                              onClick={() => removeSale(order.id)}><X size={14} /></button> :
                             <button className="detail-link" aria-haspopup="dialog" onClick={() => setId(order.id)}>
                               #{order.id}
-                            </button>
+                            </button>}
                           </div>
                         </td>
                         <td className="sale-date"><DatePicker sheet required label={'Date #' + order.id}
                           value={order.date} onChange={date => editOrder(order.id, { date, month: date.slice(0, 7) })} /></td>
-                        <td className="sale-notes" data-empty={!order.note}>
-                          <button type="button" aria-haspopup="dialog" aria-label={'Order note #' + order.id}
-                            title={order.note || 'Add note'} onClick={() => setId(order.id)}>
-                            {order.note || '—'}
-                          </button>
-                        </td>
+                        <td className="sale-notes"><OrderNote order={order} /></td>
                         <td className="sale-paid">{status('paid')}</td>
                         <td className="sale-state">{status('fulfilled')}</td>
                         <td className="sale-qty"><OrderQuantity order={order} /></td>
-                        <td className="sale-cost"><SheetCell label={'Cost #' + order.id} value={String(order.cost / 100)}
-                          mode="decimal" display={pesos(order.cost)} commit={raw => {
+                        <td className="sale-cost"><SheetCell label={'Cost #' + order.id} value={missingPrice ? '' : String(order.cost / 100)}
+                          mode="decimal" placeholder="Cost" display={missingPrice ? '' : pesos(order.cost)} commit={raw => {
                             const cost = cents(raw)
                             if (cost === null) return 'Enter a valid peso amount.'
                             editOrder(order.id, { cost })
@@ -181,6 +203,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                 </DisclosureBody>
               })}
             </table>
+            {loader}
           </div>
         ) : <p className="empty-state" role="status">No matching records.</p>}
         {detail && (

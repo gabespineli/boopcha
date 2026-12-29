@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { quoteOrder, usePrices } from './prices'
 import { useEvents } from './event-preview'
 import { activity, eventHolds, sampleOrders, stock } from './sample'
 
@@ -17,7 +18,12 @@ export type Batch =
   | { kind: 'sale', entries: Omit<Order, 'id'>[] }
   | { kind: 'expense', entries: Expense[] }
 
+type NewSale = { order: Order, manual: boolean, needsPrice: boolean }
+
 type OrderPreview = {
+  newSales: NewSale[]
+  insertSale: (date: string) => void
+  removeSale: (id: number) => void
   orders: Order[]
   expenses: Expense[]
   available: { strawberry: number, ginger: number }
@@ -53,15 +59,21 @@ function remaining(orders: Order[], group: 'strawberry' | 'ginger') {
 }
 
 export function OrderPreviewProvider({ children }: { children: ReactNode }) {
+  const { rates } = usePrices()
+  const [newSales, setNewSales] = useState<NewSale[]>([])
   const [saved, setSaved] = useState(initial)
   const [draft, setDraft] = useState(initial)
   const [typing, editing] = useState(false)
   const { orders, expenses, adjustments } = draft
   const events = useEvents()
-  const dirty = typing || draft !== saved || events.dirty
+  const incomplete = newSales.find(({ order, needsPrice }) => !order.customer || !order.quantity || needsPrice)
+  const missing = incomplete && (!incomplete.order.customer ? 'Enter customer' :
+    !incomplete.order.quantity ? 'Add cans' : 'Enter cost')
+  const dirty = newSales.length > 0 || typing || draft !== saved || events.dirty
+  const combined = [...newSales.map(sale => sale.order), ...orders]
   const available = {
-    strawberry: remaining(orders, 'strawberry') + adjustments.strawberry,
-    ginger: remaining(orders, 'ginger') + adjustments.ginger,
+    strawberry: remaining(combined, 'strawberry') + adjustments.strawberry,
+    ginger: remaining(combined, 'ginger') + adjustments.ginger,
   }
   const empty = stock[0].count + adjustments.empty
 
@@ -82,7 +94,35 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
     setSaved(next)
     setDraft(next)
   }
+  function insertSale(date: string) {
+    const id = Math.max(...combined.map(row => row.id)) + 1
+    const order = { id, date, month: date.slice(0, 7), customer: '', channel: 'Retail', note: '',
+      cost: 0, quantity: 0, strawberry: 0, ginger: 0, paid: false, fulfilled: false }
+    setNewSales(current => [{ order, manual: false, needsPrice: true }, ...current])
+  }
+  function removeSale(id: number) {
+    setNewSales(current => current.filter(sale => sale.order.id !== id))
+  }
+  function commit() {
+    events.commit()
+    const next = newSales.length ? { ...draft, orders: combined } : draft
+    setSaved(next)
+    setDraft(next)
+    setNewSales([])
+    editing(false)
+  }
   function editOrder(id: number, patch: Partial<Omit<Order, 'id'>>) {
+    if (newSales.some(sale => sale.order.id === id)) {
+      setNewSales(current => current.map(sale => {
+        if (sale.order.id !== id) return sale
+        const order = { ...sale.order, ...patch }
+        if ('cost' in patch || sale.manual) return { order: { ...order, amounts: undefined }, manual: true, needsPrice: false }
+        const quote = quoteOrder(rates, order.channel, order.date, order, order.quantity)
+        return { order: { ...order, cost: quote.total ?? 0, amounts: quote.amounts },
+          manual: false, needsPrice: quote.total === null }
+      }))
+      return
+    }
     // A manual price or quantity edit invalidates the original per-flavor amounts.
     const resetSplit = 'cost' in patch || 'quantity' in patch
     setDraft(current => ({ ...current, orders: current.orders.map(order =>
@@ -98,18 +138,18 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
     } }))
   }
   function toggle(id: number, field: 'paid' | 'fulfilled') {
-    const order = orders.find(item => item.id === id)!
+    const order = combined.find(item => item.id === id)!
     editOrder(id, { [field]: !order[field] })
   }
   return (
-    <Preview.Provider value={{ orders, expenses, available, empty, addBatch, toggle, dirty,
+    <Preview.Provider value={{ newSales, insertSale, removeSale, orders, expenses, available, empty, addBatch, toggle, dirty,
       editOrder, editExpense, editStock, editing }}>
       <div className="record-save-dock" data-active={dirty} inert={!dirty}>
         <div className="record-save-bar">
-          <span role="status">{events.invalid ? 'Check event fields' : 'Unsaved changes'}</span>
+          <span role="status">{events.invalid ? 'Check event fields' : missing ?? 'Unsaved changes'}</span>
           <div className="record-actions">
-            <button className="button" onClick={() => { events.discard(); setDraft(saved); editing(false) }}>Discard</button>
-            <button className="button primary" disabled={events.invalid} onClick={() => { events.commit(); setSaved(draft); editing(false) }}>Save</button>
+            <button className="button" onClick={() => { events.discard(); setNewSales([]); setDraft(saved); editing(false) }}>Discard</button>
+            <button className="button primary" disabled={events.invalid || !!missing} onClick={commit}>Save</button>
           </div>
         </div>
       </div>

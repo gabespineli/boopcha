@@ -1480,11 +1480,15 @@ div.table-actions {
   .can-sales td:has(.sheet-cell) { padding-block: 6px; }
 }
 
-.can-sales td.sale-notes button {
-  display: block; width: 100%; min-height: 26px; text-align: left; color: var(--muted-ink);
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+.note-trigger {
+  display: flex; align-items: center; gap: 3px; max-width: 100%; min-height: 26px;
+  color: var(--muted-ink); border-radius: 6px; font-size: 12px; white-space: nowrap;
 }
-.can-sales td.sale-notes button:hover { color: var(--accent); }
+.note-trigger span { overflow: hidden; text-overflow: ellipsis; }
+.note-trigger[data-filled=true] { color: inherit; font-size: inherit; }
+.note-trigger[data-filled=false] { min-width: 28px; color: #966e74; }
+.note-trigger[data-filled=false] svg { margin-left: 3px; }
+.note-trigger:is(:hover, :focus-visible, :has(+ :popover-open)) { color: var(--accent); background: #ffe9e3; }
 .can-sales { --order-gap: 6px; }
 .can-sales :is(.sale-qty, .sale-cost) { text-align: right; }
 .can-sales :is(.sale-qty, .sale-cost) .table-sort { flex-direction: row-reverse; }
@@ -1500,8 +1504,9 @@ div.table-actions {
   /* Keep the total above the can count, leaving room for the dropdown chevron. */
   .can-sales .month-group .sale-qty { padding-right: calc(var(--total-inset) + 13px + var(--order-gap)); }
 }
-.can-sales thead .sale-customer { width: 21%; }
-.can-sales thead .sale-date { width: 112px; }
+.can-sales thead .sale-customer { width: 26%; }
+.can-sales thead .sale-notes { width: 16%; }
+.can-sales thead .sale-date { width: 132px; }
 .can-sales thead .sale-paid { width: 12%; }
 .can-sales thead .sale-state { width: 14%; }
 .can-sales thead .sale-qty { width: 10%; }
@@ -1509,13 +1514,16 @@ div.table-actions {
 @container (min-width: 596px) and (max-width: 900px) {
   .can-sales .month-group { --total-inset: 8px; }
   .can-sales.data-table thead th { padding-inline: 4px; }
-  .can-sales .record-row td.sale-notes { padding-inline: 4px; }
-  .can-sales thead .sale-date { width: 14%; }
+  .can-sales thead .sale-customer { width: auto; }
+  .can-sales thead .sale-notes { width: 16%; }
+  .can-sales thead .sale-date { width: 118px; }
   .can-sales thead .sale-state { width: 15%; }
   .can-sales thead :is(.sale-qty, .sale-cost) { width: 12%; }
 }
 @container (min-width: 596px) and (max-width: 700px) {
-  .can-sales thead .sale-date { width: 15%; }
+  .can-sales thead .sale-date { width: 108px; }
+  .can-sales thead .sale-notes { width: 12%; }
+  .can-sales .date-field .date-entry.sheet-cell input[type=text] { font-size: 12px; letter-spacing: -.25px; }
   .can-sales thead .sale-paid { width: 13%; }
   .can-sales thead .sale-state { width: 16%; }
   .can-sales .record-row { font-size: 12px; }
@@ -1606,14 +1614,16 @@ div.table-actions {
   .can-sales .month-group button span { font-size: 11px; }
   .can-sales .month-group button { min-height: 34px; padding-block: 5px; }
   .data-table.can-sales .record-row {
-    display: grid; grid-template-columns: 60px minmax(0, 1fr) minmax(105px, 33%);
-    grid-template-areas: 'customer customer cost' 'number date quantity' 'payment payment fulfillment';
+    display: grid; grid-template-columns: 60px 28px minmax(0, 1fr) minmax(110px, 33%);
+    grid-template-areas: 'customer customer customer cost' 'number date date quantity' 'payment payment note fulfillment';
     padding: 4px 0 6px; border-bottom: 1px solid var(--line);
   }
   .data-table.can-sales tbody tr.record-row td {
     display: block; min-width: 0; padding: 0; border: none; font-size: 14px;
   }
   .data-table.can-sales tbody tr.record-row td.sale-customer, .can-sales .customer-cell { display: contents; }
+  .can-sales .sale-notes { grid-area: note; align-self: center; }
+  .can-sales .note-trigger { margin: auto; min-height: 34px; }
   .can-sales .customer-cell .sheet-cell { grid-area: customer; }
   .can-sales .customer-cell .detail-link { grid-area: number; text-align: left; }
   .can-sales .record-row td.sale-qty { grid-area: quantity; }
@@ -1621,9 +1631,6 @@ div.table-actions {
   .can-sales .record-row td.sale-paid { grid-area: payment; }
   .can-sales .record-row td.sale-state { grid-area: fulfillment; text-align: right; }
   .can-sales .record-row td.sale-date { grid-area: date; }
-  .can-sales .record-row td.sale-notes { grid-column: 1 / -1; }
-  .data-table.can-sales tbody tr.record-row td.sale-notes[data-empty=true] { display: none; }
-  .can-sales td.sale-notes button { padding-inline: 4px; font-size: 13px; }
   .can-sales .customer-cell .detail-link { flex-wrap: nowrap; gap: 2px; margin: 0; min-height: 25px; padding: 0 4px; font-size: 13px; }
   .can-sales .sheet-cell input { min-height: 25px; padding: 2px 3px; text-overflow: ellipsis; }
   .can-sales .record-row td.sale-date input { font-size: 12px; color: var(--muted-ink); }
@@ -1668,7 +1675,7 @@ div.table-actions {
 }
 
 /* Compact desktop rows retain full-size keyboard and pointer targets. */
-.can-sales .record-row { cursor: pointer; }
+
 .data-table .record-row .detail-link:hover { text-decoration: underline; }
 @container (min-width: 596px) {
   .data-table :is(th,td) { padding-inline: 10px; }
@@ -1753,4 +1760,31 @@ tbody[data-expanded=false] > tr:not(:first-child) { pointer-events: none; }
   }
   .list-surface .table-toolbar.sales-tools:has(input:not(:placeholder-shown)) > select { grid-row: 2; }
   .sales-tools:has(input:not(:placeholder-shown)) .sales-options-button { grid-column: 3; }
+}
+
+.load-rows { display: block; margin: 12px auto; }
+
+.note-panel textarea {
+  display: block; width: 100%; resize: vertical; margin-block: 12px;
+  font: inherit; line-height: 1.5; padding: 8px 10px; color: inherit;
+  border: 1px solid var(--line); border-radius: 8px;
+}
+.note-panel textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+@media (max-width: 700px) { .note-panel textarea { font-size: 16px; } }
+
+.can-sales .date-field .date-entry.sheet-cell {
+  display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center;
+  max-width: 112px; gap: 2px;
+}
+.can-sales .date-field .date-entry.sheet-cell input[type=text] { padding-inline: 2px; }
+.can-sales .date-field .date-entry.sheet-cell .date-trigger {
+  position: static; opacity: 1; width: 22px; min-height: 24px; background: transparent;
+}
+.can-sales .date-field .date-entry.sheet-cell .date-trigger:hover { background: #ffe9e3; }
+.can-sales .date-entry small { grid-column: 1 / -1; }
+.can-sales .record-row.new-sale td, .can-sales .record-row.new-sale { background: #fff8f4; }
+.can-sales .new-sale .remove-sale { display: grid; place-items: center; width: 24px; height: 26px; color: var(--accent); }
+@container (max-width: 595px) {
+  .can-sales .new-sale .remove-sale { grid-area: number; }
+  .can-sales .note-trigger[data-filled=false] { justify-content: center; width: 36px; }
 }

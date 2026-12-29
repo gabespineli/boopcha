@@ -105,6 +105,9 @@ export default function Sales() {
     document.getElementById('main-content')?.scrollTo(0, 0)
   }
 
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(new Date())
+  const saleDate = matchesPeriod(today) ? today :
+    [year === 'all' ? currentYear : year, month === 'all' ? today.slice(5, 7) : month, '01'].join('-')
   const common = {
     title: 'Orders',
     description: tab === tabs[2] ? 'Regular sales less recorded expenses. Events stay separate.'
@@ -115,8 +118,8 @@ export default function Sales() {
       {tab !== tabs[0] && <button className="button primary" disabled={!ready || dirty} onClick={() => setEditor('expense')}>
         <Plus size={15} /> Add expense
       </button>}
-      {tab !== tabs[1] && <button className="button primary" disabled={!ready || dirty} onClick={() => setEditor('sale')}>
-        <Plus size={15} /> Add sale
+      {tab !== tabs[1] && <button className={tab === tabs[0] ? 'button' : 'button primary'} disabled={!ready || dirty} onClick={() => setEditor('sale')}>
+        {tab === tabs[0] ? 'Batch entry' : <><Plus size={15} /> Add sale</>}
       </button>}
     </>,
     controls: <>
@@ -185,9 +188,9 @@ export default function Sales() {
 
   return (
     <div ref={container}>
-      {tab === tabs[0] ? <CanSales key={revision} {...common}
+      {tab === tabs[0] ? <CanSales saleDate={saleDate} periodKey={year + month} key={revision} {...common}
         matchesPeriod={matchesPeriod} periodChanged={month !== 'all' || year !== currentYear} /> :
-        <PreviewList key={tab + year + month + itemized + revision} {...common} {...view}
+        <PreviewList incremental key={tab + year + month + itemized + revision} {...common} {...view}
           format={(label, value) => typeof value === 'number' && !['Cans', 'Entries', 'Qty'].includes(label) ? pesos(value) : value} />}
       {editor && <BatchEditor kind={editor} matchesPeriod={matchesPeriod} close={() => setEditor(null)} save={save} />}
     </div>

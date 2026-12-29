@@ -74,10 +74,10 @@
   .event-name { font-size: 16px; }
 }
 @container (max-width: 650px) {
-  .list-surface .table-toolbar.event-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 5px; border: none; padding: 0; }
+  .list-surface .table-toolbar.event-tools { display: grid; grid-template-columns: minmax(0, 1fr) 86px minmax(0, 1fr); gap: 5px; border: none; padding: 0; }
   .list-surface .event-tools .table-search { grid-column: 1 / -1; }
   .list-surface .event-tools :is(.table-search, select) { min-width: 0; border: 1px solid var(--line); border-radius: 9px; }
-  .list-surface .event-tools :is(select, button.button) { font-size: 12px; padding-left: 6px; }
+  .list-surface .event-tools select { font-size: 12px; padding-left: 6px; }
   .list-surface .event-tools select { width: 100%; }
   .event-card { padding: 14px 12px 0; }
 }
