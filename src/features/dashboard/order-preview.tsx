@@ -9,19 +9,18 @@ type SampleOrder = typeof sampleOrders[number]
 export type Order = Omit<SampleOrder, 'amounts'> & { amounts?: SampleOrder['amounts'] }
 export type Expense = {
   date: string
-  category: string
+  needsPrice?: boolean
   item: string
   amount: number
   quantity: number | null
 }
-export type Batch =
-  | { kind: 'sale', entries: Omit<Order, 'id'>[] }
-  | { kind: 'expense', entries: Expense[] }
+export type Batch = { kind: 'sale', entries: Omit<Order, 'id'>[] }
 
 type NewSale = { order: Order, manual: boolean, needsPrice: boolean }
 
 type OrderPreview = {
   newSales: NewSale[]
+  insertExpenses: (rows: Expense[], replace?: number) => void
   insertSale: (date: string) => void
   removeSale: (id: number) => void
   orders: Order[]
@@ -42,7 +41,7 @@ const sampleItems: Record<string, string> = {
   Packaging: 'Can labels', Labor: 'Packing shift', Ingredients: 'Tea leaves', Supplies: 'Cleaning supplies',
 }
 const initialExpenses: Expense[] = activity.map(day => ({
-  date: day.date, category: day.category, item: sampleItems[day.category], amount: day.expenses, quantity: null,
+  date: day.date, item: sampleItems[day.category], amount: day.expenses, quantity: null,
 })).reverse()
 type StockKey = 'strawberry' | 'ginger' | 'empty'
 const initial = {
@@ -67,7 +66,8 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
   const { orders, expenses, adjustments } = draft
   const events = useEvents()
   const incomplete = newSales.find(({ order, needsPrice }) => !order.customer || !order.quantity || needsPrice)
-  const missing = incomplete && (!incomplete.order.customer ? 'Enter customer' :
+  const pendingExpense = expenses.find(row => !row.item || row.needsPrice)
+  const missing = pendingExpense ? (!pendingExpense.item ? 'Enter item' : 'Enter total price') : incomplete && (!incomplete.order.customer ? 'Enter customer' :
     !incomplete.order.quantity ? 'Add cans' : 'Enter cost')
   const dirty = newSales.length > 0 || typing || draft !== saved || events.dirty
   const combined = [...newSales.map(sale => sale.order), ...orders]
@@ -86,13 +86,17 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
 
   function addBatch(batch: Batch) {
     const next = { ...draft }
-    if (batch.kind === 'expense') next.expenses = [...batch.entries, ...expenses]
-    else {
-      const firstId = Math.max(...orders.map(order => order.id)) + 1
-      next.orders = [...batch.entries.map((row, i) => ({ ...row, id: firstId + i })), ...orders]
-    }
+    const firstId = Math.max(...orders.map(order => order.id)) + 1
+    next.orders = [...batch.entries.map((row, i) => ({ ...row, id: firstId + i })), ...orders]
     setSaved(next)
     setDraft(next)
+  }
+  function insertExpenses(rows: Expense[], replace?: number) {
+    setDraft(current => {
+      const expenses = [...current.expenses]
+      expenses.splice(replace ?? 0, replace === undefined ? 0 : 1, ...rows)
+      return { ...current, expenses }
+    })
   }
   function insertSale(date: string) {
     const id = Math.max(...combined.map(row => row.id)) + 1
@@ -142,7 +146,7 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
     editOrder(id, { [field]: !order[field] })
   }
   return (
-    <Preview.Provider value={{ newSales, insertSale, removeSale, orders, expenses, available, empty, addBatch, toggle, dirty,
+    <Preview.Provider value={{ insertExpenses, newSales, insertSale, removeSale, orders, expenses, available, empty, addBatch, toggle, dirty,
       editOrder, editExpense, editStock, editing }}>
       <div className="record-save-dock" data-active={dirty} inert={!dirty}>
         <div className="record-save-bar">

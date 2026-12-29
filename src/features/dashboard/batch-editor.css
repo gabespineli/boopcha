@@ -6,8 +6,8 @@
 .batch-heading { margin-bottom: 7px; }
 .batch-heading strong { margin-right: auto; }
 .batch-grid { display: grid; grid-template-columns: 1.5fr 1.15fr .8fr 1fr; gap: 9px; }
-.batch-grid label, .batch-grid .quantity-line, .batch-category { display: grid; gap: 4px; min-width: 0; font-size: 12px; font-weight: 550; }
-.batch-options, .batch-category { margin-top: 10px; }
+.batch-grid label, .batch-grid .quantity-line { display: grid; gap: 4px; min-width: 0; font-size: 12px; font-weight: 550; }
+.batch-options { margin-top: 10px; }
 .batch-editor input:not([type=checkbox]), .batch-editor select {
   padding: 7px 9px;
   width: 100%;
@@ -41,9 +41,6 @@
 @media (max-width: 350px) {
 }
 
-.expense-lines { display: grid; gap: 12px; }
-.expense-lines fieldset { display: flex; flex-direction: column; }
-.expense-lines .batch-heading { order: -1; }
 .batch-editor.batch-sales { width: min(1240px, 100vw - 24px); }
 .batch-scroll {
   --columns: 34px minmax(144px, 1.5fr) 126px 123px 100px 100px 57px 96px 48px 65px minmax(106px, 1fr) 58px;

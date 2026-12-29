@@ -42,6 +42,7 @@ test('dated packs leave past orders intact and calculate totals for whole packs'
   await expect(cost).toHaveValue('')
   await dialog.getByLabel('Increase Strawberry Hibiscus').first().click()
   await expect(cost).toHaveValue('1730.00')
+  await expect(dialog.locator('.batch-rate')).toHaveCount(0)
   await dialog.getByLabel('Date').first().fill('2026-11-30')
   await expect(cost).toHaveValue('1820.00')
   await cost.fill('1550')

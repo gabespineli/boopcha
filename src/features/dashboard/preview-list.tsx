@@ -14,23 +14,25 @@ type Row = Value[]
 
 // Narrow screens keep key values visible. The detail dialog includes every field.
 function columnClass(label: string) {
-  if (label === 'Amount') return 'table-number'
+  if (['Amount', 'Total price', 'Qty', 'Cans', 'Entries', 'Net result'].includes(label)) return 'table-number'
+  if (['Expenses', 'Sales'].includes(label)) return 'secondary-column table-number'
   if (label === 'Status') return 'stock-status'
-  return ['Type', 'On hand', 'Strawberry Hibiscus', 'Ginger Lemon', 'Revenue', 'Expenses', 'Sales'].includes(label)
+  return ['Type', 'On hand', 'Strawberry Hibiscus', 'Ginger Lemon', 'Revenue'].includes(label)
     ? 'secondary-column' : undefined
 }
 
-export function PreviewList({ title, description, actions, tabs, tab, onTab, columns, rows, format, controls, searchFields, rowLabel = String, groupLabel, extraDetails, cell, tableClass, incremental }: {
+export function PreviewList({ title, description, actions, tabs, tab, onTab, columns, rows, format, controls, chart, searchFields, rowLabel = String, groupLabel, extraDetails, cell, tableClass, incremental }: {
   title: string
   description: string
   actions?: ReactNode
-  tabs: string[]
+  tabs?: string[]
   tab: string
-  onTab: (tab: string) => void
+  onTab?: (tab: string) => void
   columns: string[]
   rows: Row[]
   format: (label: string, value: Value) => ReactNode
   controls?: ReactNode
+  chart?: ReactNode
   searchFields?: (id: string) => string[]
   rowLabel?: (id: string) => string
   groupLabel?: (id: string) => string
@@ -46,7 +48,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
   const [collapsed, setCollapsed] = useState<string[]>([])
   const term = query.trim()
   const matches = searchRows(term)
-  const amountIndex = columns.indexOf('Amount')
+  const amountIndex = columns.findIndex(label => label === 'Amount' || label === 'Total price')
   const statusIndex = columns.indexOf('Status')
   const groups = new Map<string, Row[]>()
   for (const row of rows) {
@@ -79,12 +81,13 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
     <PageFrame width="wide" className="dashboard-stack">
       <PageHeading title={title} description={description}>{actions}</PageHeading>
       <section inert={!ready} className="list-surface" aria-label={title}>
-        <ListViews label={title + ' views'} options={tabs.map(label => ({ id: label, label }))}
-          value={tab} onChange={onTab} />
+        {tabs && onTab && <ListViews label={title + ' views'} options={tabs.map(label => ({ id: label, label }))}
+          value={tab} onChange={onTab} />}
         <div className="table-toolbar">
           <SearchField label={groupLabel ? 'Search expenses' : 'Search ' + tab.toLowerCase()} value={query} count={count} onChange={value => { setQuery(value); setCollapsed([]) }} />
           {controls}
         </div>
+        {chart}
         {groups.size ? (
           <div className="table-scroll list-scroll">
             <table className={'data-table ' + (tableClass ?? '')}>
@@ -111,9 +114,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
                         <tr className="record-row" key={id}>
                           <td>{cell?.(id, columns[0], rowLabel(id)) ?? <button type="button" className="row-link detail-link"  aria-haspopup="dialog"
                             onClick={() => setDetail(row)}>{rowLabel(id)}</button>}
-                            {columns[0] === 'Reserved for' && (
-                              <small className="reservation-split">{row[2]} Strawberry · {row[3]} Ginger</small>
-                            )}
+
                             {statusIndex >= 0 && <div className="mobile-status">{format('Status', row[statusIndex])}</div>}
                           </td>
                           {row.slice(1).map((value, i) => <td key={columns[i+1]} className={columnClass(columns[i+1])}>{cell?.(id, columns[i+1], value) ?? format(columns[i+1], value)}</td>)}

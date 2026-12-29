@@ -53,15 +53,9 @@ test('phone sale picker works inside a modal and reprices using the chosen perio
   await expect(modal.getByLabel('Total cost').first()).toHaveValue('140.00')
 })
 
-test('expense cells and product rates use the same calendar', async ({ page }) => {
-  await page.goto('/dashboard/sales?tab=Expenses')
-  await page.getByLabel('Open calendar').first().click()
+test('product rates use the shared calendar', async ({ page }) => {
+  await page.goto('/dashboard/products')
   const calendar = page.getByRole('dialog', { name: 'Calendar' })
-  await calendar.getByText('Today').click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('searchbox').fill('12/29/2026')
-  await expect(page.getByLabel(/^Date row/)).toHaveValue('12/29/2026')
-  await page.getByRole('link', { name: 'Products' }).click()
   await page.getByLabel('Change Retail rate for Ginger Lemon').click()
   await page.getByLabel('Open calendar').click()
   await calendar.getByLabel('Next month').click()

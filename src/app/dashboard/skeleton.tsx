@@ -17,7 +17,7 @@ export function DashboardSkeleton({ view }: { view: string }) {
         <div><i /><i /></div>
         {view !== 'settings' && view !== 'inventory' && <i />}
       </div>}
-      {table && <div className="sk-tabs"><i /><i />{view === 'sales' && <i />}</div>}
+      {view === 'sales' && <div className="sk-tabs"><i /><i /><i /></div>}
       {(table || view === 'events') && <div className="sk-search"><i /><i /></div>}
       {table && <div className="sk-sheet"><Lines count={view === 'inventory' ? 4 : 14} /></div>}
       {view === 'events' && [0, 1, 2].map(index => <div key={index} className="sk-card">

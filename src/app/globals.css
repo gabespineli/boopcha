@@ -133,7 +133,7 @@ svg {
   flex-direction: column;
   gap: 2px;
 }
-.mobile-menu,
+.mobile-account,
 .sidebar-toggle {
   display: none;
 }
@@ -380,6 +380,23 @@ svg {
   width: 100%;
   height: clamp(230px, 34vh, 330px);
 }
+.list-scroll:has(> :is(.expense-sheet, .summary-sheet)) {
+  max-width: 900px;
+  margin-inline: auto;
+}
+.app-shell .annual-chart {
+  width: min(100%, 900px);
+  margin-block: 12px 18px;
+  padding: clamp(12px, 2cqw, 20px);
+}
+.annual-chart .overview-chart-heading { margin-top: 12px; }
+.annual-chart .overview-rechart { height: clamp(175px, 25vh, 245px); }
+.annual-chart .overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.annual-chart .overview-metrics strong { font-size: clamp(13px, 3.8cqw, 20px); overflow-wrap: anywhere; }
 .overview-chart-legend {
   display: flex;
   justify-content: center;
@@ -822,38 +839,22 @@ div.table-actions {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .sidebar {
-    position: static;
-    height: auto;
-    max-height: 60dvh;
-    padding: 5px 12px 3px;
+  .app-shell > .sidebar { display: none; }
+  .app-shell:not([data-settings='true']) {
+    grid-template-rows: minmax(0, 1fr);
+    background: white;
   }
-  .sidebar-heading {
-    margin-bottom: 0;
+  .app-shell:not([data-settings='true']) .main-content {
+    margin: 0; border-radius: 0; box-shadow: none;
+    padding-top: max(14px, env(safe-area-inset-top));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
-  .mobile-menu {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 0 8px;
-    border-radius: 7px;
-    font-size: 12px;
-    font-weight: 580;
+  .mobile-account {
+    display: grid; place-items: center; width: 44px; height: 44px;
+    border-radius: 50%; color: var(--muted-ink);
   }
-  .mobile-menu:hover,
-  .mobile-menu[aria-expanded='true'] {
-    background: #191919;
-  }
-  .mobile-menu[aria-expanded='true'] svg:last-child {
-    transform: rotate(180deg);
-  }
-  .sidebar[data-expanded='false'] .navigation-links {
-    display: none;
-  }
-  .navigation-links {
-    padding-block: 3px 5px;
-  }
+  .mobile-account:active { background: #fff0ea; }
   .main-content {
     margin-inline: var(--workspace-gutter);
     padding: 17px var(--workspace-padding) 24px;
@@ -1464,8 +1465,11 @@ div.table-actions {
 .can-sales .sheet-cell input, .stock-sheet .sheet-cell input, .expense-sheet .sheet-cell input { width: 100%; }
 .can-sales .sheet-cell, .stock-sheet .sheet-cell, .expense-sheet .sheet-cell { width: 100%; }
 .can-sales, .expense-sheet, .stock-sheet { table-layout: fixed; }
-.expense-sheet thead th:first-child { width: 30%; }
-.expense-sheet th:nth-child(2) { width: 12%; }
+.expense-sheet thead th:nth-child(2) { width: clamp(60px, 9cqi, 96px); }
+.expense-sheet thead th:last-child { width: clamp(112px, 20cqi, 220px); }
+.data-table .table-number .table-sort { flex-direction: row-reverse; }
+.expense-sheet .record-row td { padding-inline: 7px; }
+.expense-sheet .table-number input { text-align: right; font-variant-numeric: tabular-nums; }
 .stock-sheet th:first-child { width: 30%; }
 @container (max-width: 900px) {
   .can-sales :is(th, td), .expense-sheet :is(th,td) { padding-inline: 5px; }
@@ -1543,19 +1547,20 @@ div.table-actions {
 
 /* Phone workspace */
 #sales-options { display: contents; }
-.mobile-sections, .sales-options-button, .mobile-sort, .reservation-split { display: none; }
+.mobile-sections, .sales-options-button, .mobile-sort, .phone-note { display: none; }
 @media (max-width: 700px) {
-  .app-shell:has(.mobile-sections) { grid-template-rows: auto minmax(0, 1fr) auto; }
   .mobile-sections {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 4px max(4px, env(safe-area-inset-bottom));
-    background: black; color: #fff;
+    position: fixed; z-index: 6; bottom: calc(12px + env(safe-area-inset-bottom));
+    inset-inline: 0; margin-inline: auto; width: min(440px, 100% - 20px);
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 5px;
+    background: #090708; color: #fff; border-radius: 999px;
+    box-shadow: 0 5px 18px #31141c35, 0 1px 4px #31141c20;
   }
   .mobile-sections a {
     display: flex; flex-direction: column; justify-content: center; align-items: center;
-    gap: 3px; min-height: 52px; border-radius: 10px; font-size: 11px; font-weight: 580;
+    gap: 3px; min-height: 50px; border-radius: 999px; font-size: clamp(10px, 3vw, 11px); font-weight: 580;
   }
-  .mobile-sections a[aria-current] { color: #ffbead; background: #351820; }
-  .mobile-menu { min-height: 42px; margin-left: auto; }
+  .mobile-sections a[aria-current] { color: #ffbead; background: #441e29; }
   .dashboard-stack { gap: 10px; }
   .page-heading { flex-direction: row; gap: 6px; align-items: center; }
   .page-heading h1 { font-size: clamp(19px, 5.5vw, 24px); }
@@ -1571,8 +1576,6 @@ div.table-actions {
   .list-surface .table-toolbar :is(.table-search,select) { border: 1px solid var(--line); border-radius: 10px; min-height: 39px; }
   .list-surface .table-toolbar .table-search { flex: 1 1 100%; min-width: 0; padding-inline: 4px; }
   .list-surface .table-toolbar select { flex: 1; min-width: 0; }
-  .list-surface .table-toolbar:has(.expense-view-toggle) .table-search { flex-basis: 50%; }
-  .list-surface .table-toolbar .expense-view-toggle ~ select { flex-basis: 40%; }
 
   .list-surface .table-toolbar.sales-tools {
     display: grid; grid-template-columns: auto minmax(0, 1fr) 40px; gap: 0;
@@ -1602,7 +1605,7 @@ div.table-actions {
 }
 @container (max-width: 595px) {
   .mobile-sort { display: block; }
-  .can-sales.data-table, .can-sales tbody, .expense-sheet.data-table, .expense-sheet tbody {
+  .can-sales.data-table, .can-sales tbody {
     display: block; width: 100%; min-width: 0;
   }
   .can-sales .table-header { display: none; }
@@ -1614,54 +1617,47 @@ div.table-actions {
   .can-sales .month-group button span { font-size: 11px; }
   .can-sales .month-group button { min-height: 34px; padding-block: 5px; }
   .data-table.can-sales .record-row {
-    display: grid; grid-template-columns: 60px 28px minmax(0, 1fr) minmax(110px, 33%);
-    grid-template-areas: 'customer customer customer cost' 'number date date quantity' 'payment payment note fulfillment';
-    padding: 4px 0 6px; border-bottom: 1px solid var(--line);
+    display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px minmax(0, 1fr) 40px;
+    grid-template-areas: 'customer customer customer cost cost' 'number date date quantity quantity' 'payment payment fulfillment fulfillment note';
+    padding: 10px 0 12px; align-items: center; border-bottom: 1px solid var(--line);
   }
   .data-table.can-sales tbody tr.record-row td {
     display: block; min-width: 0; padding: 0; border: none; font-size: 14px;
   }
   .data-table.can-sales tbody tr.record-row td.sale-customer, .can-sales .customer-cell { display: contents; }
   .can-sales .sale-notes { grid-area: note; align-self: center; }
-  .can-sales .note-trigger { margin: auto; min-height: 34px; }
+  .can-sales .record-row .note-trigger {
+    margin-left: auto; width: 40px; min-height: 40px; justify-content: center;
+    border: 1px solid var(--line); border-radius: 9px;
+  }
+  .can-sales .record-row .note-trigger[data-filled=true] { color: var(--accent); background: #fff0ea; }
+  .can-sales .note-trigger > :not(.phone-note) { display: none; }
+  .can-sales .note-trigger .phone-note { display: block; margin: 0; }
+  .can-sales .record-row :is(.sale-paid, .sale-state, .sale-notes) { margin-top: 5px; }
+  .can-sales .record-row .order-toggle { width: calc(100% - 8px); min-height: 40px; justify-content: center; border-radius: 9px; }
+  .can-sales .record-row .customer-cell input, .can-sales .record-row .sale-cost input { font-size: 16px; min-height: 34px; }
+  .can-sales .record-row .quantity-trigger { min-height: 36px; font-size: 13px; }
+  .can-sales .record-row .date-entry .date-trigger { min-height: 32px; }
+
   .can-sales .customer-cell .sheet-cell { grid-area: customer; }
   .can-sales .customer-cell .detail-link { grid-area: number; text-align: left; }
   .can-sales .record-row td.sale-qty { grid-area: quantity; }
   .can-sales .record-row td.sale-cost { grid-area: cost; font-weight: 650; }
   .can-sales .record-row td.sale-paid { grid-area: payment; }
-  .can-sales .record-row td.sale-state { grid-area: fulfillment; text-align: right; }
+  .can-sales .record-row td.sale-state { grid-area: fulfillment; text-align: left; }
   .can-sales .record-row td.sale-date { grid-area: date; }
-  .can-sales .customer-cell .detail-link { flex-wrap: nowrap; gap: 2px; margin: 0; min-height: 25px; padding: 0 4px; font-size: 13px; }
+  .can-sales .customer-cell .detail-link { flex-wrap: nowrap; gap: 2px; margin: 0; min-height: 36px; padding: 0 4px; font-size: 13px; }
   .can-sales .sheet-cell input { min-height: 25px; padding: 2px 3px; text-overflow: ellipsis; }
   .can-sales .record-row td.sale-date input { font-size: 12px; color: var(--muted-ink); }
   .can-sales .order-toggle { min-height: 38px; padding: 6px 7px; gap: 7px; font-size: 13px; }
   .can-sales .order-toggle input { width: 16px; height: 16px; }
-  .expense-sheet .month-group, .data-table.expense-sheet .month-group th:first-child { display: block; width: 100%; }
-  .expense-sheet .record-row {
-    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.85fr);
-    grid-template-areas: 'item amount' 'category qty' 'date date';
-    border-bottom: 1px solid var(--line); padding: 6px 0;
-  }
-  .data-table.expense-sheet tbody tr.record-row td { display: block; border: none; min-width: 0; padding: 2px; }
-  .expense-sheet td:nth-child(1) { grid-area: item; font-weight: 650; }
-  .expense-sheet td:nth-child(4) { grid-area: category; }
-  .expense-sheet td:nth-child(2) { grid-area: qty; text-align: right; }
-  .expense-sheet td:nth-child(5) { grid-area: date; }
-  .expense-sheet td:nth-child(3) { grid-area: amount; text-align: right; font-weight: 650; }
-  .expense-sheet .sheet-cell input { min-height: 34px; background: #fff8f5; }
-  .expense-sheet thead, .expense-sheet thead tr { display: flex; align-items: center; overflow-x: auto; }
-  .expense-sheet thead tr { width: 100%; justify-content: space-between; background: #fff3ee; border-radius: 8px; }
-  .expense-sheet th:not([aria-sort]) .table-sort svg { display: none; }
-  .expense-sheet td:nth-child(2) .sheet-cell::before {
-    content: 'Qty'; position: absolute; top: 9px; left: 6px; color: var(--muted-ink); font-size: 11px; pointer-events: none;
-  }
-  .expense-sheet td:nth-child(2) .sheet-cell input { padding-left: 28px; }
-  .expense-sheet .table-sort { font-size: 11px; gap: 1px; }
-  .data-table.expense-sheet thead th { width: auto; padding-inline: 4px; }
+  .expense-sheet .sheet-cell input { min-height: 40px; padding-inline: 3px; }
+  .expense-sheet .record-row td { padding-inline: 2px; }
+  .expense-sheet .table-sort { font-size: 12px; gap: 2px; }
+  .expense-sheet .record-row td:last-child { font-weight: 650; }
 }
 
 @container (max-width: 660px) {
-  .reservation-split { display: block; color: var(--muted-ink); font-size: 12px; margin-top: 3px; }
   .stock-sheet.data-table .secondary-column { display: table-cell; }
   .stock-sheet.data-table th:first-child { width: 34%; }
   .stock-sheet.data-table :is(th, td) { padding-inline: 2px; }
@@ -1702,7 +1698,7 @@ div.table-actions {
   .main-content:has(.record-save-dock[data-active=true]) :is(.can-sales,.expense-sheet) .table-header { top: 44px; }
 }
 @media (max-width: 700px) {
-  .record-save-dock { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .record-save-dock { bottom: calc(124px + env(safe-area-inset-bottom)); }
 }
 
 .order-note { display: grid; gap: 4px; margin: 0 18px 12px; font-size: 13px; }
@@ -1786,5 +1782,4 @@ tbody[data-expanded=false] > tr:not(:first-child) { pointer-events: none; }
 .can-sales .new-sale .remove-sale { display: grid; place-items: center; width: 24px; height: 26px; color: var(--accent); }
 @container (max-width: 595px) {
   .can-sales .new-sale .remove-sale { grid-area: number; }
-  .can-sales .note-trigger[data-filled=false] { justify-content: center; width: 36px; }
 }

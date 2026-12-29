@@ -5,9 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowLeft,
-  ChevronDown,
   CircleUserRound,
-  Menu,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react'
@@ -24,9 +22,7 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
   const returnTo = dashboardReturn(search.get('returnTo'))
   const origin = inSettings ? returnTo : pathname + (search.size ? '?' + search.toString() : '')
   const main = useRef<HTMLElement>(null)
-  const menuButton = useRef<HTMLButtonElement>(null)
   const sidebarToggle = useRef<HTMLButtonElement>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const compactSidebar = sidebarCollapsed || inSettings
   const previousSettings = useRef(inSettings)
@@ -71,33 +67,18 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
     return () => window.removeEventListener('keydown', handleSidebarShortcut)
   }, [])
 
-  function closeMenu() {
-    if (menuOpen) menuButton.current?.focus()
-    setMenuOpen(false)
-  }
 
   return (
     <div className="app-shell" data-sidebar-collapsed={compactSidebar} data-settings={inSettings}>
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
-      <aside
-        className="sidebar"
-        data-expanded={menuOpen}
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Escape' &&
-            menuOpen &&
-            !event.currentTarget.querySelector(':popover-open')
-          ) closeMenu()
-        }}
-      >
+      <aside className="sidebar">
         <div className="sidebar-heading">
           <Link
             className="brand"
             href="/dashboard"
             aria-label="Boopcha dashboard"
-            onClick={closeMenu}
           >
             <Image className="brand-mark" src="/boopcha.png" width={64} height={64} alt="" loading="eager" />
           </Link>
@@ -122,17 +103,6 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
               <PanelLeftClose size={18} aria-hidden="true" />
             )}
           </button>
-          <button
-            type="button"
-            ref={menuButton}
-            className="mobile-menu"
-            aria-expanded={menuOpen}
-            aria-controls="dashboard-navigation"
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <Menu size={16} aria-hidden="true" /> Menu{' '}
-            <ChevronDown size={13} aria-hidden="true" />
-          </button>
         </div>
         <nav
           className="navigation-links"
@@ -149,7 +119,6 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
                     title={compactSidebar ? name : undefined}
                     className="nav-link"
                     aria-current={active ? 'page' : undefined}
-                    onClick={closeMenu}
                   >
                     <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
                     <span>{name}</span>
@@ -178,7 +147,6 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
             <Link className="account-logout" href={settingsHref('account', origin)} replace={inSettings}
               onClick={(event) => {
                 event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
-                closeMenu()
                 if (inSettings && section === 'account') document.getElementById('settings-heading')?.focus()
               }}>
               <CircleUserRound size={16} /> Manage account
@@ -205,7 +173,7 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
       <main ref={main} id="main-content" className="main-content" tabIndex={-1}>
         {children}
       </main>
-      {!inSettings && !menuOpen && (
+      {!inSettings && (
         <nav className="mobile-sections" aria-label="Quick navigation">
           {Object.values(dashboardSections).map(({ path, name, icon: Icon }) => (
             <Link key={path} href={path} aria-label={name} aria-current={pathname === path ? 'page' : undefined}>

@@ -1,15 +1,16 @@
 'use client'
 
-import { DatePicker, displayDate } from '@/features/dashboard/date-picker'
+import { displayDate } from '@/features/dashboard/date-picker'
 import { useListReady } from '@/features/dashboard/ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { CanSales } from '@/features/dashboard/can-sales'
+import { AnnualChart } from '@/features/dashboard/metric-chart'
 import { PreviewList } from '@/features/dashboard/preview-list'
 import { Plus } from 'lucide-react'
 import { BatchEditor } from '@/features/dashboard/batch-editor'
 import { SheetCell } from '@/features/dashboard/sheet-cell'
-import { useOrderPreview, type Batch } from '@/features/dashboard/order-preview'
+import { useOrderPreview, type Batch, type Expense } from '@/features/dashboard/order-preview'
 import { regularTotals } from '@/features/dashboard/regular-totals'
 import { cents } from '@/features/dashboard/amount'
 import { pesos } from '@/features/dashboard/sample'
@@ -25,9 +26,9 @@ const previousTabs = ['Can Sales', 'Monthly Expenses', 'Monthly Summary']
 export default function Sales() {
   const search = useSearchParams()
   const ready = useListReady()
-  const { orders, expenses: entries, editExpense, dirty, addBatch } = useOrderPreview()
+  const { orders, expenses: entries, editExpense, insertExpenses, dirty, addBatch } = useOrderPreview()
   const [editor, setEditor] = useState<Batch['kind'] | null>(null)
-  const [itemized, setItemized] = useState(true)
+  const focusExpense = useRef(false)
   const [revision, setRevision] = useState(0)
   const days = Array.from(regularTotals(orders, entries).values())
   const months = [...new Set(days.map(day => day.date.slice(0, 7)))].sort().reverse().map(id => ({
@@ -48,27 +49,19 @@ export default function Sales() {
   const matchesPeriod = (date: string) =>
     (year === 'all' || date.startsWith(year)) && (month === 'all' || date.slice(5, 7) === month)
   const periods = months.filter(({ id }) => matchesPeriod(id))
-  const expenseRows = periods.flatMap(({ id, label }) => {
-    const items = entries.filter(entry => entry.date.startsWith(id))
-    return [...new Set(items.map(entry => entry.category))].map(category => {
-      const rows = items.filter(entry => entry.category === category)
-      return {
-        id: id + '-' + category, heading: label, category, entries: rows,
-        amount: rows.reduce((sum, entry) => sum + entry.amount, 0),
-      }
-    })
-  })
-  const expensesById = new Map(expenseRows.map(row => [row.id, row]))
-
   // Changing the view remounts the list to reset search.
   const container = useRef<HTMLDivElement>(null)
   const restoreFocus = useRef<string | null>(null)
   useLayoutEffect(() => {
+    if (focusExpense.current && tab === tabs[1]) {
+      container.current?.querySelector<HTMLInputElement>('.expense-sheet input')?.focus()
+      focusExpense.current = false
+    }
     if (restoreFocus.current) {
       container.current?.querySelector<HTMLElement>(restoreFocus.current)?.focus({ preventScroll: true })
       restoreFocus.current = null
     }
-  }, [month, year, tab])
+  }, [month, year, tab, revision])
 
   function updateView(next: { tab?: string, month?: string, year?: string }) {
     const url = new URL(window.location.href)
@@ -95,11 +88,10 @@ export default function Sales() {
   function save(batch: Batch) {
     addBatch(batch)
     updateView({
-      ...(tab === tabs[2] && { tab: batch.kind === 'sale' ? tabs[0] : tabs[1] }),
+      ...(tab === tabs[2] && { tab: tabs[0] }),
       year: batch.entries.every(entry => entry.date.startsWith(year)) ? year : 'all',
       month: batch.entries.every(entry => entry.date.slice(5, 7) === month) ? month : 'all',
     })
-    if (batch.kind === 'expense') setItemized(true)
     setRevision(value => value + 1)
     setEditor(null)
     document.getElementById('main-content')?.scrollTo(0, 0)
@@ -108,14 +100,20 @@ export default function Sales() {
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(new Date())
   const saleDate = matchesPeriod(today) ? today :
     [year === 'all' ? currentYear : year, month === 'all' ? today.slice(5, 7) : month, '01'].join('-')
+  function addExpense() {
+    insertExpenses([{ date: saleDate, item: '', quantity: null, amount: 0, needsPrice: true }])
+    if (tab !== tabs[1]) updateView({ tab: tabs[1] })
+    focusExpense.current = true
+    setRevision(value => value + 1)
+  }
+
   const common = {
     title: 'Orders',
     description: tab === tabs[2] ? 'Regular sales less recorded expenses. Events stay separate.'
-      : tab === tabs[1] && !itemized ? 'Choose Edit entries to update individual expenses.'
       : 'Select a cell to edit it. Use Tab or the arrow keys to move between cells.',
     tab, tabs, onTab: (value: string) => setFilter('tab', value),
     actions: <>
-      {tab !== tabs[0] && <button className="button primary" disabled={!ready || dirty} onClick={() => setEditor('expense')}>
+      {tab !== tabs[0] && <button className="button primary" disabled={!ready} onClick={addExpense}>
         <Plus size={15} /> Add expense
       </button>}
       {tab !== tabs[1] && <button className={tab === tabs[0] ? 'button' : 'button primary'} disabled={!ready || dirty} onClick={() => setEditor('sale')}>
@@ -123,9 +121,6 @@ export default function Sales() {
       </button>}
     </>,
     controls: <>
-      {tab === tabs[1] && <button className="button expense-view-toggle" onClick={() => setItemized(!itemized)}>
-        {itemized ? 'Category totals' : 'Edit entries'}
-      </button>}
       <select aria-label="Month" value={month} onChange={e => setFilter('month', e.target.value)}>
         <option value="all">All months</option>
         {monthOptions.map(value => <option key={value} value={value}>{monthName.format(new Date('2000-' + value + '-01'))}</option>)}
@@ -136,53 +131,64 @@ export default function Sales() {
       </select>
     </>,
   }
-  const view = tab === tabs[1] && itemized ? {
+  // Keep a new entry reachable even when later months fill the first 30 rows.
+  const draftMonth = dirty ? entries[0]?.date.slice(0, 7) : undefined
+  const summary = tab === tabs[2] ? inYear.map(({ id, days }) => {
+    const total = (key: 'sales' | 'expenses' | 'quantity') => days.reduce((sum, day) => sum + day[key], 0)
+    const sales = total('sales')
+    const items = entries.filter(entry => entry.date.startsWith(id))
+    const expenses = items.length && items.every(entry => !entry.needsPrice) ? total('expenses') : null
+    return { id, quantity: total('quantity'), sales, expenses, result: expenses === null ? null : sales - expenses }
+  }) : []
+  const view = tab === tabs[1] ? {
     tableClass: 'expense-sheet',
-    columns: ['Item', 'Qty', 'Amount', 'Category', 'Date'],
-    rows: periods.flatMap(period => entries.flatMap((entry, index) => entry.date.startsWith(period.id)
-      ? [[String(index), entry.quantity ?? '', entry.amount, entry.category, entry.date]] : [])),
-    rowLabel: (id: string) => entries[Number(id)].item || entries[Number(id)].category,
+    columns: ['Item', 'Qty', 'Total price'],
+    rows: [...periods].sort((a, b) => Number(b.id === draftMonth) - Number(a.id === draftMonth))
+      .flatMap(period => entries.flatMap((entry, index) => entry.date.startsWith(period.id)
+        ? [[String(index), entry.quantity ?? '', entry.amount]] : [])),
+    rowLabel: (id: string) => entries[Number(id)].item,
     groupLabel: (id: string) => monthLabel.format(new Date(entries[Number(id)].date)),
-    searchFields: (id: string) => [displayDate(entries[Number(id)].date)],
+    searchFields: (id: string) => [entries[Number(id)].date, displayDate(entries[Number(id)].date)],
     cell: (id: string, label: string, value: string | number) => {
       const index = Number(id)
-      if (label === 'Date') return <DatePicker sheet required label={'Date row ' + (index + 1)}
-        value={String(value)} onChange={date => editExpense(index, { date })} />
-      const raw = label === 'Amount' ? String(Number(value) / 100) : String(value)
+      const blank = entries[index].needsPrice && label === 'Total price'
+      const raw = blank ? '' : label === 'Total price' ? String(Number(value) / 100) : String(value)
       return <SheetCell label={label + ' row ' + (index + 1)} value={raw}
-        display={label === 'Amount' ? pesos(Number(value)) : raw || '—'}
-        mode={label === 'Amount' ? 'decimal' : label === 'Qty' ? 'numeric' : 'text'}
+        placeholder={label === 'Item' ? 'Item name' : blank ? '0.00' : undefined}
+        paste={label === 'Item' && !entries[index].item ? text => {
+          const rows: Expense[] = []
+          for (const line of text.replace(/[\r\n]+$/, '').split(/\r?\n/)) {
+            const fields = line.split('\t').map(field => field.trim())
+            const amount = cents(fields.at(-1) ?? '')
+            const qty = fields.length === 3 ? fields[1] : ''
+            if (!fields[0] || fields.length < 2 || fields.length > 3 || amount === null || (qty && !/^[1-9]\d{0,5}$/.test(qty)))
+              return 'Paste item, optional quantity and total price.'
+            rows.push({ date: entries[index].date, item: fields[0], quantity: qty ? Number(qty) : null, amount })
+          }
+          insertExpenses(rows, index)
+        } : undefined}
+        display={blank ? '' : label === 'Total price' ? pesos(Number(value)) : raw || '—'}
+        mode={label === 'Total price' ? 'decimal' : label === 'Qty' ? 'numeric' : 'text'}
         commit={text => {
-          if (label === 'Amount') {
+          if (label === 'Total price') {
             const amount = cents(text)
             if (amount === null) return 'Enter a valid amount.'
-            editExpense(index, { amount })
+            editExpense(index, { amount, needsPrice: false })
           } else if (label === 'Qty') {
             if (text && !/^[1-9]\d{0,5}$/.test(text)) return 'Use a positive whole number.'
             editExpense(index, { quantity: text ? Number(text) : null })
           } else {
             if (!text) return 'Required.'
-            editExpense(index, label === 'Category' ? { category: text } : { item: text })
+            editExpense(index, { item: text })
           }
         }} />
     },
-  } : tab === tabs[1] ? {
-    columns: ['Category', 'Entries', 'Amount'],
-    rows: expenseRows.map(row => [row.id, row.entries.length, row.amount]),
-    rowLabel: (id: string) => expensesById.get(id)!.category,
-    groupLabel: (id: string) => expensesById.get(id)!.heading,
-    searchFields: (id: string) => expensesById.get(id)?.entries.flatMap(entry => [entry.item, pesos(entry.amount)]) ?? [],
-    extraDetails: (id: string) => expensesById.get(id)?.entries.map((entry, index) => (
-      <div key={index}><dt>{entry.item || entry.date}</dt><dd>{pesos(entry.amount)}</dd></div>
-    )),
   } : {
+    tableClass: 'summary-sheet',
     columns: ['Month', 'Cans', 'Sales', 'Expenses', 'Net result'],
-    rows: periods.map(({ id, days }) => {
-      const total = (key: 'sales' | 'expenses' | 'quantity') => days.reduce((sum, day) => sum + day[key], 0)
-      const sales = total('sales'), expenses = total('expenses')
-      const complete = entries.some(entry => entry.date.startsWith(id))
-      return [id, total('quantity'), sales, complete ? expenses : 'Missing', complete ? sales - expenses : 'Pending']
-    }),
+    chart: <AnnualChart months={summary} year={year} />,
+    rows: summary.filter(row => matchesPeriod(row.id)).map(row =>
+      [row.id, row.quantity, row.sales, row.expenses ?? 'Missing', row.result ?? 'Pending']),
     rowLabel: (id: string) => months.find(period => period.id === id)!.label,
   }
 
@@ -190,7 +196,7 @@ export default function Sales() {
     <div ref={container}>
       {tab === tabs[0] ? <CanSales saleDate={saleDate} periodKey={year + month} key={revision} {...common}
         matchesPeriod={matchesPeriod} periodChanged={month !== 'all' || year !== currentYear} /> :
-        <PreviewList incremental key={tab + year + month + itemized + revision} {...common} {...view}
+        <PreviewList incremental key={tab + year + month + revision} {...common} {...view}
           format={(label, value) => typeof value === 'number' && !['Cans', 'Entries', 'Qty'].includes(label) ? pesos(value) : value} />}
       {editor && <BatchEditor kind={editor} matchesPeriod={matchesPeriod} close={() => setEditor(null)} save={save} />}
     </div>

@@ -76,7 +76,8 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
       order.strawberry ? 'Strawberry Hibiscus' : '', order.ginger ? 'Ginger Lemon' : '',
       order.strawberry && order.ginger ? 'Mixed' : '', !order.strawberry && !order.ginger ? 'Unspecified' : '')
   })
-  if (sort) rows.sort((a, b) => {
+  rows.sort((a, b) => {
+    if (!sort) return b.id - a.id
     const left = a[sort.column], right = b[sort.column]
     const order = typeof left === 'string' ? left.localeCompare(String(right)) : Number(left) - Number(right)
     return sort.direction === 'ascending' ? order : -order

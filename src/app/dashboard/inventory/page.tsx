@@ -10,8 +10,6 @@ import { ChevronDown, Minus, Plus } from 'lucide-react'
 import './inventory.css'
 import { Badge } from '@/features/dashboard/ui'
 
-const tabs = ['All stock', 'Reservations']
-
 function useStockPanel() {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -22,7 +20,7 @@ function useStockPanel() {
 }
 
 function Reserved({ name, total, held }: {
-  name: string, total: number, held: { source: string, quantity: number, customer?: string }[]
+  name: string, total: number, held: { source: string, quantity: number, customer: string, type: string }[]
 }) {
   const { id, trigger, panel, setOpen } = useStockPanel()
   return <>
@@ -32,7 +30,7 @@ function Reserved({ name, total, held }: {
       className="stock-panel" onBeforeToggle={event => setOpen(event.newState === 'open')}>
       <strong>{name}</strong>
       <dl>{held.map(item => <div key={item.source}>
-        <dt>{item.source}{item.customer && <small>{item.customer}</small>}</dt><dd>{item.quantity}</dd>
+        <dt>{item.source}<small>{[item.customer, item.type].filter(Boolean).join(' · ')}</small></dt><dd>{item.quantity}</dd>
       </div>)}
         <div><dt>Total reserved</dt><dd>{total}</dd></div>
       </dl>
@@ -100,7 +98,6 @@ function Adjustment({ name, label, count, available, onHand, transfer, validate,
 
 export default function Inventory() {
   const [useEmpty, setUseEmpty] = useState(false)
-  const [tab, setTab] = useState(tabs[0])
   const { orders, newSales, available: remaining, empty, editStock } = useOrderPreview()
   const pending = [...newSales.map(sale => sale.order), ...orders].filter(order => !order.fulfilled && order.strawberry + order.ginger > 0)
   const reservations = [
@@ -113,40 +110,30 @@ export default function Inventory() {
   ]
   const balances = stock.map(({ name, group, threshold }) => {
     const held = reservations.flatMap(entry =>
-      group && entry[group] ? [{ source: entry.source, quantity: entry[group], customer: entry.customer }] : [])
+      group && entry[group] ? [{ source: entry.source, quantity: entry[group], customer: entry.customer, type: entry.type }] : [])
     const reserved = held.reduce((sum, item) => sum + item.quantity, 0)
     const available = group ? remaining[group] : empty
     const onHand = available + reserved
     const status = available > threshold ? 'In stock' : group ? 'Prepare more' : 'Restock cans'
     return { name, group, count: onHand, held, reserved, available, status }
   })
-  const commitments = tab === 'Reservations'
-  const rows = commitments
-    ? reservations.map(r => [r.source, r.type, r.strawberry, r.ginger, r.strawberry + r.ginger])
-    : balances
-      .map(s => [s.name, s.count, s.reserved, s.available, s.status])
+  const rows = balances.map(s => [s.name, s.count, s.reserved, s.available, s.status])
 
   return (
-    <PreviewList key={tab} title="Inventory"
-      description={commitments ? 'Cans held for pending orders and events.' : useEmpty
+    <PreviewList title="Inventory"
+      description={useEmpty
         ? 'Each increase in finished stock uses one empty can. Decreases only correct stock.'
         : 'Type a count or use − and +. Reserved cans stay set aside.'}
-      tab={tab} tabs={tabs} onTab={setTab} actions={!commitments && <label className="stock-transfer">
+      tab="All stock" actions={<label className="stock-transfer">
         <input type="checkbox" checked={useEmpty} onChange={e => setUseEmpty(e.target.checked)} />
         Use empty cans for increases
       </label>}
-      columns={commitments
-        ? ['Reserved for', 'Type', 'Strawberry Hibiscus', 'Ginger Lemon', 'Total']
-        : ['Stock group', 'On hand', 'Reserved', 'Available', 'Status']}
+      columns={['Stock group', 'On hand', 'Reserved', 'Available', 'Status']}
       rows={rows}
-      searchFields={id => {
-        if (!commitments) return balances.find(item => item.name === id)?.held.flatMap(hold => [hold.source, hold.customer ?? '']) ?? []
-        const hold = reservations.find(r => r.source === id)
-        return [hold?.customer ?? '', hold?.strawberry ? 'Strawberry Hibiscus' : '', hold?.ginger ? 'Ginger Lemon' : '']
-      }}
-      tableClass={commitments ? undefined : 'stock-sheet'}
+      searchFields={id => balances.find(item => item.name === id)?.held.flatMap(hold =>
+        [hold.source, hold.customer, hold.type]) ?? []}
+      tableClass="stock-sheet"
       cell={(id, label, value) => {
-        if (commitments) return
         const balance = balances.find(item => item.name === id)!
         if (label === 'Reserved' && balance.reserved) {
           return <Reserved name={id} total={balance.reserved} held={balance.held} />

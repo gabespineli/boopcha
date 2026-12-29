@@ -35,13 +35,14 @@ export function moveCell(event: KeyboardEvent<HTMLInputElement | HTMLButtonEleme
   else if (event.key === 'Enter') input.blur()
 }
 
-export function SheetCell({ label, value, display = value, commit, mode = 'text', hint, placeholder }: {
+export function SheetCell({ label, value, display = value, commit, mode = 'text', hint, placeholder, paste }: {
   label: string
   value: string
   display?: string
   mode?: 'text' | 'numeric' | 'decimal'
   hint?: string
   placeholder?: string
+  paste?: (text: string) => string | void
   commit: (value: string) => string | void
 }) {
   const { editing } = useOrderPreview()
@@ -65,6 +66,12 @@ export function SheetCell({ label, value, display = value, commit, mode = 'text'
           input.select()
           input.scrollIntoView({ block: 'nearest', inline: 'nearest' })
         }}
+        onPaste={paste && (event => {
+          const text = event.clipboardData.getData('text/plain')
+          if (!text.includes('\t')) return
+          event.preventDefault()
+          setError(paste(text) || '')
+        })}
         onChange={event => {
           editing(event.target.value !== value)
         }}
