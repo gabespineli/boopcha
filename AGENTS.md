@@ -1,12 +1,12 @@
 # Boopcha
 
-Private dashboard for a Philippine kombucha business. Phase 1 runs locally with synthetic data. No auth, persistence or hosted setup yet.
+Private dashboard for a Philippine kombucha business. Phase 1 runs locally with synthetic data. Hosted Supabase membership is initialized. Preview routes still lack auth enforcement and persistence.
 
 - Start with git status and relevant files. Keep tool output narrow. Skip generated files, lockfile dumps, broad history, the original chat and tracker unless needed.
 - Read README.md for commands, docs/requirements.md for workflows, docs/decisions.md for open rules or reference paths, docs/data-migration.md only for import work. Update the relevant file when decisions change. Keep this file short.
 - Work only in Boopcha. Kabe Studios is a read-only UI reference. Preserve its dashboard shell, styling and interactions. Never reuse its data, secrets, accounts, branding or services.
 - Three modules only. Sales & Expenses excludes all Events money. The sales checkmark means paid. Fulfillment is independent. Can Inventory tracks empty, Strawberry Hibiscus and Ginger Lemon. Overview and Settings support them. Use PHP centavos and Asia/Manila. Unknown is distinct from zero.
-- Never commit private records or secrets. Keep synthetic fixtures separate. No Supabase initialization, remote changes, deployment or import without further direction.
+- Never commit private records or secrets. Keep synthetic fixtures separate. No further remote changes, deployment or import without further direction.
 - Follow existing Next.js App Router, strict TypeScript and plain CSS. Check relevant installed Next guides in node_modules/next/dist/docs/ for unfamiliar APIs. Run relevant checks and verify desktop and mobile for UI changes.
 
 <!-- BEGIN:nextjs-agent-rules -->
