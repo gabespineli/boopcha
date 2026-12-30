@@ -1,6 +1,7 @@
 import { test, expect } from './preview'
 
 test('batch sales, availability, repeated dates and overview', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-28T12:00:00+08:00'))
   await page.goto('/dashboard/sales')
   await page.getByRole('button', { name: 'Batch entry' }).click()
   const dialog = page.getByRole('dialog')

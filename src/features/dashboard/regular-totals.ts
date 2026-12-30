@@ -29,8 +29,7 @@ const dateLabel = new Intl.DateTimeFormat('en-PH', {
 export function chartDays(orders: Order[], expenses: Expense[]) {
   const totals = regularTotals(orders.filter(row => row.date.length === 10 && row.date !== combinedPeriod),
     expenses.filter(row => row.date.length === 10))
-  if (!totals.size) return []
-  const end = Array.from(totals.keys()).sort().at(-1)!
+  const end = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(new Date())
   return Array.from({ length: 60 }, (_, i) => {
     const date = new Date(end)
     date.setUTCDate(date.getUTCDate() + i - 59)

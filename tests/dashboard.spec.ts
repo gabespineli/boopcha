@@ -417,3 +417,13 @@ test('orders reveal more rows on scroll and keep full monthly totals', async ({ 
   await page.getByText('Load more rows').scrollIntoViewIfNeeded()
   await expect(rows).toHaveCount(60)
 })
+
+for (const width of [375, 1280]) test('overview shows zero after sales age out at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 })
+  await page.clock.setFixedTime(new Date('2027-01-03T16:00:00Z'))
+  await page.goto('/dashboard')
+  const sales = page.getByRole('button', { name: /Can sales/ })
+  await expect(sales).toHaveText('Can sales₱0')
+  await page.getByRole('button', { name: 'Last 30 days' }).click()
+  await expect(sales).not.toHaveText('Can sales₱0')
+})
