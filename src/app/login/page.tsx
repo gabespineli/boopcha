@@ -16,7 +16,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <input type="hidden" name="email" value={remembered} /><br /><a href="/login?mode=switch">Switch account</a></div>
         : <label>Administrator email<input name="email" required type="email" placeholder="name@example.com" autoComplete="username" /></label>)}
       {setup ? <PinSetup /> : <>
-        <label>6-digit PIN<input {...input} name="pin" placeholder="Enter your 6-digit PIN" autoComplete="current-password" /></label>
+        <label>6-digit PIN<input {...input} name="pin" placeholder="••••••" autoComplete="current-password" /></label>
         <button className="button primary">Sign in</button>
       </>}
       {status === 'expired' && <p role="alert">This link is invalid, expired or already used. Ask your administrator for a new one.</p>}

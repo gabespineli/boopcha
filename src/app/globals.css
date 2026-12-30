@@ -1805,6 +1805,7 @@ tbody[data-expanded=false] > tr:not(:first-child) { pointer-events: none; }
 .login-screen h1 { font-size: 24px; letter-spacing: -.04em; }
 .login-screen label { display: grid; gap: 8px; font-size: 14px; }
 .login-screen input { border: 1px solid var(--line); padding: 12px; border-radius: 10px; min-width: 0; font-size: 16px; }
+.login-screen input[type="password"] { letter-spacing: .45em; }
 .login-screen input::placeholder { color: #88747a; opacity: 1; }
 .login-screen input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .login-screen p { color: var(--muted-ink); font-size: 13px; }

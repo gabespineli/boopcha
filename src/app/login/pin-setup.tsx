@@ -7,8 +7,8 @@ export function PinSetup() {
   const fields = { type: 'password', inputMode: 'numeric' as const, pattern: '[0-9]{6}', maxLength: 6, required: true, autoComplete: 'new-password' }
   return <>
     <input type="hidden" name="token" />
-    <label>6-digit PIN<input {...fields} name="pin" placeholder="Choose a 6-digit PIN" /></label>
-    <label>Confirm PIN<input {...fields} name="confirm" placeholder="Re-enter your PIN" /></label>
+    <label>6-digit PIN<input {...fields} name="pin" placeholder="••••••" /></label>
+    <label>Confirm PIN<input {...fields} name="confirm" placeholder="••••••" /></label>
     {error && <p role="alert">{error}</p>}
     <button className="button primary" type="submit" onClick={event => {
       const form = event.currentTarget.form!
@@ -25,6 +25,5 @@ export function PinSetup() {
         history.replaceState(null, '', location.pathname + location.search)
       }
     }}>Save PIN and sign in</button>
-    <a href="/login">Back to sign in</a>
   </>
 }
