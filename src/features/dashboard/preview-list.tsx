@@ -115,7 +115,7 @@ export function PreviewList({ title, actions, tabs, tab, onTab, columns, rows, f
                       return (
                         <tr className="record-row" key={id}>
                           <td>{cell?.(id, columns[0], rowLabel(id)) ?? <button type="button" className="row-link detail-link"  aria-haspopup="dialog"
-                            onClick={() => setDetail(row)}>{leading?.(id)}{rowLabel(id)}</button>}
+                            onClick={e => { e.currentTarget.focus({ preventScroll: true }); setDetail(row) }}>{leading?.(id)}{rowLabel(id)}</button>}
 
                             {statusIndex >= 0 && <div className="mobile-status">{format('Status', row[statusIndex])}</div>}
                           </td>

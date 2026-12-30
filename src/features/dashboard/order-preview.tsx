@@ -95,7 +95,7 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
 
   function addBatch(batch: Batch) {
     const next = { ...draft }
-    const firstId = Math.max(...orders.map(order => order.id)) + 1
+    const firstId = orders.reduce((max, order) => Math.max(max, order.id), 0) + 1
     next.orders = [...batch.entries.map((row, i) => ({ ...row, id: firstId + i })), ...orders]
     setSaved(next)
     setDraft(next)
@@ -108,7 +108,7 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
     })
   }
   function insertSale(date: string) {
-    const id = Math.max(...combined.map(row => row.id)) + 1
+    const id = combined.reduce((max, row) => Math.max(max, row.id), 0) + 1
     const order = { id, date, month: date.slice(0, 7), customer: '', channel: 'Retail', note: '',
       cost: 0, quantity: 0, strawberry: 0, ginger: 0, paid: false, fulfilled: false }
     setNewSales(current => [{ order, manual: false, needsPrice: true }, ...current])

@@ -1811,5 +1811,4 @@ tbody[data-expanded=false] > tr:not(:first-child) { pointer-events: none; }
 .login-screen p { color: var(--muted-ink); font-size: 13px; }
 .login-screen button { min-height: 44px; }
 
-.ledger-warning { color: #784312; padding: 8px 12px; background: #fff4df; border-radius: 10px; font-size: 12px; margin: 0 0 14px; }
 .sale-state select { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; padding: 3px; }

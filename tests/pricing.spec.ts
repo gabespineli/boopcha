@@ -148,7 +148,7 @@ test('product history drawer filters, expands and dismisses without leaving the 
   const drawer = page.getByRole('dialog', { name: 'Price history Ginger Lemon' })
   await expect(drawer).toBeVisible()
   const bounds = await drawer.boundingBox()
-  expect(bounds!.x + bounds!.width).toBe(page.viewportSize()!.width)
+  expect(bounds!.x + bounds!.width).toBeCloseTo(await page.evaluate(() => visualViewport!.width), 0)
   expect(bounds!.x).toBeGreaterThan(0)
   expect(await drawer.evaluate(el => el.getAnimations().length)).toBe(0)
   const saleType = drawer.getByLabel('Sale type')

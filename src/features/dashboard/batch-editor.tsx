@@ -40,7 +40,7 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
   save: (batch: Batch) => void
 }) {
   const { rates } = usePrices()
-  const { orders, available } = useOrderPreview()
+  const { orders, available, uncounted } = useOrderPreview()
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(new Date())
   const date = matchesPeriod(today) ? today : ''
   const initialCount = 5
@@ -269,6 +269,7 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
                 </div>
           )}
         </div>
+        {uncounted.some(key => key !== 'empty') && <p>Set missing flavor counts in Inventory to enable those quantities.</p>}
         <p>For orders without a flavor, enter total cans only. These orders won’t change stock.</p>
         <footer>
           {error && <p role="alert" className="form-error">{error}</p>}

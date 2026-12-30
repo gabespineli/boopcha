@@ -77,6 +77,7 @@ test('keyboard movement, save and discard across modules', async ({ page }) => {
   await expect(page.getByText('Unsaved changes')).toBeVisible()
   await page.getByRole('link', { name: 'Inventory', exact: true }).click()
   const count = page.getByLabel('On hand Strawberry Hibiscus')
+  await expect(page.getByLabel('24 reserved for Strawberry Hibiscus')).toBeEnabled()
   await count.fill('10')
   await count.press('Enter')
   await expect(page.getByText('Cannot go below reserved stock.')).toBeVisible()
@@ -332,8 +333,15 @@ test('monthly subtotals use the order and cost columns and stay clickable', asyn
   const december = page.getByRole('rowgroup', { name: 'December 2026' })
   const totals = december.locator('.month-group')
   const first = december.locator('.record-row').first()
-  for (const width of [1341, 985, 820, 667]) {
+  for (const width of [1341, 985, 820, 403, 700]) {
     await page.setViewportSize({ width, height: 715 })
+    if (await first.evaluate(row => getComputedStyle(row).display === 'grid')) {
+      const quantity = await totals.locator('.sale-qty').boundingBox()
+      const price = await totals.locator('.sale-cost').boundingBox()
+      expect(quantity!.x + quantity!.width).toBeLessThanOrEqual(price!.x + 1)
+      expect(price!.x + price!.width).toBeLessThanOrEqual(width + 1)
+      continue
+    }
     for (const column of ['.sale-qty', '.sale-cost']) {
       const summary = await totals.locator(column).boundingBox()
       const entry = await first.locator(column).boundingBox()
@@ -358,7 +366,10 @@ test('sticky note stays by its trigger and stages changes on dismissal', async (
   const panel = page.getByRole('dialog', { name: 'Order note #1043' })
   const input = panel.getByRole('textbox')
   await expect(input).toBeFocused()
-  expect((await panel.boundingBox())!.x).toBeCloseTo((await add.boundingBox())!.x, 0)
+  const box = (await panel.boundingBox())!
+  const anchor = (await add.boundingBox())!
+  expect(box.x + box.width).toBeCloseTo(anchor.x + anchor.width, 0)
+  expect(box.x).toBeGreaterThanOrEqual(0)
   await input.fill('Collect at noon')
   await page.getByRole('heading', { name: 'Orders' }).click()
   const show = page.getByLabel('Show note for order #1043')

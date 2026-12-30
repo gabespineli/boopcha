@@ -18,7 +18,10 @@ export function usePopoverPosition(open: boolean, trigger: RefObject<HTMLElement
       const below = roomBelow >= node.offsetHeight + 16 || roomBelow >= rect.top - top
       const y = below ? rect.bottom + 6 : rect.top - node.offsetHeight - 6
       node.style.setProperty('top', Math.max(top + 10, Math.min(y, bottom - node.offsetHeight - 10)) + 'px')
-      node.style.setProperty('left', Math.max(10, Math.min(rect.left, width - node.offsetWidth - 10)) + 'px')
+      const left = view?.offsetLeft ?? 0
+      const edge = left + width - node.offsetWidth - 10
+      const x = rect.left <= edge ? rect.left : rect.right - node.offsetWidth
+      node.style.setProperty('left', Math.max(left + 10, Math.min(x, edge)) + 'px')
     }
     place()
     const observer = new ResizeObserver(place)
@@ -26,11 +29,13 @@ export function usePopoverPosition(open: boolean, trigger: RefObject<HTMLElement
     window.addEventListener('scroll', place, true)
     window.addEventListener('resize', place)
     window.visualViewport?.addEventListener('resize', place)
+    window.visualViewport?.addEventListener('scroll', place)
     return () => {
       observer.disconnect()
       window.removeEventListener('scroll', place, true)
       window.removeEventListener('resize', place)
       window.visualViewport?.removeEventListener('resize', place)
+      window.visualViewport?.removeEventListener('scroll', place)
     }
   }, [open, trigger, panel])
 }

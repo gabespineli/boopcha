@@ -43,7 +43,8 @@ for (const width of [360, 768, 1366]) {
     await page.setViewportSize({ width, height: 820 })
     await page.goto('/dashboard')
     await expect(page.locator('.recharts-line-curve')).toHaveCount(2)
-    if (width <= 700) {
+    const mobile = await page.evaluate(() => matchMedia('(max-width: 700px)').matches)
+    if (mobile) {
       await expect(page.locator('.sidebar')).toBeHidden()
       const pill = await page.locator('.mobile-sections').boundingBox()
       expect(pill!.x).toBeGreaterThan(0)
@@ -53,7 +54,7 @@ for (const width of [360, 768, 1366]) {
       await page.keyboard.press('Escape')
     }
     for (const name of ['Overview', 'Orders', 'Products', 'Events', 'Inventory']) {
-      await page.getByRole('navigation', { name: width <= 700 ? 'Quick navigation' : 'Dashboard' }).getByRole('link', { name, exact: true }).click()
+      await page.getByRole('navigation', { name: mobile ? 'Quick navigation' : 'Dashboard' }).getByRole('link', { name, exact: true }).click()
       await expect(page.locator('h1')).toHaveText(name)
       if (name === 'Products' || name === 'Events') {
         const cards = page.getByRole('article')
@@ -348,9 +349,13 @@ test('month and year work independently across sales, expense groups and summary
   await year.selectOption('2027')
   await expect(page.locator('tbody tr')).toHaveCount(1)
   await expect(page.locator('tbody tr')).toContainText('December 2027')
-  await page.getByRole('button', { name: 'Sales', exact: true }).click()
   await page.setViewportSize({ width: 360, height: 740 })
+  await expect(page.getByRole('button', { name: 'Display options' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sales', exact: true }).click()
+  await expect(page.locator('.record-row')).toHaveCount(1)
+  await expect(page.getByLabel('Order status')).toBeEnabled()
   await page.getByRole('button', { name: 'Display options' }).click()
+  await expect(month).toBeVisible()
   await month.selectOption('all')
   await year.selectOption('all')
   await page.getByText('Load more rows').scrollIntoViewIfNeeded()

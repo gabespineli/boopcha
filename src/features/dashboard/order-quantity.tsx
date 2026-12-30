@@ -67,7 +67,7 @@ function breakdown(counts: Counts, order: Order, available: ReturnType<typeof us
 }
 
 export function OrderQuantity({ order }: { order: Order }) {
-  const { available, editOrder, editing } = useOrderPreview()
+  const { available, uncounted, editOrder, editing } = useOrderPreview()
   const [counts, setCounts] = useState<Counts | null>(null)
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -135,6 +135,7 @@ export function OrderQuantity({ order }: { order: Order }) {
         if (!result.error) close(false)
       }}>
         <header><strong>Order breakdown</strong><span>#{order.id}</span></header>
+        {uncounted.some(key => key !== 'empty') && <p>Set missing flavor counts in Inventory to enable those quantities.</p>}
         <FlavorFields counts={counts} change={change} limits={{
           strawberry: available.strawberry + order.strawberry, ginger: available.ginger + order.ginger,
         }} />

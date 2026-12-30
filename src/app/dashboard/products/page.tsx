@@ -128,7 +128,7 @@ function ProductCard({ product, date, edit, history }: {
       <button disabled={!ready} aria-expanded={more} onClick={() => setMore(!more)}>
         {more ? 'Fewer sale types' : 'More sale types'} <ChevronDown size={15} />
       </button>
-      <button className="product-history" disabled={!ready} aria-haspopup="dialog" onClick={history}>
+      <button className="product-history" disabled={!ready} aria-haspopup="dialog" onClick={event => { event.currentTarget.focus({ preventScroll: true }); history() }}>
         <History size={16} /> View price history
       </button>
     </footer>

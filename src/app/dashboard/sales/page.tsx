@@ -4,7 +4,6 @@ import { displayDate } from '@/features/dashboard/date-picker'
 import { useListReady } from '@/features/dashboard/ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useWorkbook } from '@/features/dashboard/workbook'
 import { CanSales } from '@/features/dashboard/can-sales'
 import { AnnualChart } from '@/features/dashboard/metric-chart'
 import { PreviewList } from '@/features/dashboard/preview-list'
@@ -27,7 +26,6 @@ const previousTabs = ['Can Sales', 'Monthly Expenses', 'Monthly Summary']
 export default function Sales() {
   const search = useSearchParams()
   const ready = useListReady()
-  const live = !!useWorkbook()?.email
   const { orders, expenses: entries, editExpense, insertExpenses, dirty, addBatch } = useOrderPreview()
   const [editor, setEditor] = useState<Batch['kind'] | null>(null)
   const focusExpense = useRef(false)
@@ -197,8 +195,6 @@ export default function Sales() {
 
   return (
     <div ref={container}>
-      {live && (orders.some(row => row.placeholder) || entries.some(row => row.placeholder)) &&
-        <p className="ledger-warning">Totals include known amounts only. Net results are provisional where amounts are missing.</p>}
       {tab === tabs[0] ? <CanSales saleDate={saleDate} periodKey={year + month} key={revision} {...common}
         matchesPeriod={matchesPeriod} periodChanged={month !== 'all' || year !== currentYear} /> :
         <PreviewList periodChanged={year !== currentYear || (tab === tabs[1] && month !== 'all')} incremental key={tab + year + month + revision} {...common} {...view}
