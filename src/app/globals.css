@@ -1812,3 +1812,21 @@ tbody[data-expanded=false] > tr:not(:first-child) { pointer-events: none; }
 .login-screen button { min-height: 44px; }
 
 .sale-state select { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; padding: 3px; }
+
+.store-options {
+  position: fixed; inset: auto; margin: 0; padding: 4px;
+  width: min(320px, 100vw - 24px); overflow: auto;
+  background: white; border: 1px solid #f1d6cd; border-radius: 12px;
+  box-shadow: 0 8px 24px #42172520; color: inherit;
+}
+.store-options:popover-open { max-block-size: 245px; }
+.store-options [role=option], .store-line {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; width: 100%; min-height: 44px; padding: 8px;
+  text-align: left; font-size: 13px; font-weight: 400; cursor: pointer;
+  border-radius: 8px; overflow-wrap: anywhere;
+}
+.store-options [role=option] > span, .store-line span { color: var(--accent); flex-shrink: 0; }
+.store-options [role=option]:is(:hover,[aria-selected=true]), .store-line:hover { background: #fff2ec; }
+.store-line { border-top: 1px solid #f1d6cd; margin-top: 6px; }
+.chosen-store { display: block; padding: 0 6px 4px; font-size: 11px; white-space: normal; color: var(--accent); }

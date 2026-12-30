@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useSavedState, useWorkbook } from './workbook'
-import { quoteOrder, usePrices } from './prices'
+import { quoteOrder, storeRate, usePrices } from './prices'
 import { useEvents } from './event-preview'
 import { activity, eventHolds, sampleOrders, stock } from './sample'
 
@@ -63,7 +63,7 @@ function remaining(orders: Order[], group: 'strawberry' | 'ginger', workbook: bo
 }
 
 export function OrderPreviewProvider({ children }: { children: ReactNode }) {
-  const { rates } = usePrices()
+  const { rates, stores } = usePrices()
   const [newSales, setNewSales] = useState<NewSale[]>([])
   const source = useWorkbook()
   const workbook = !!source
@@ -73,9 +73,9 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
   const [typing, editing] = useState(false)
   const { orders, expenses, adjustments } = draft
   const events = useEvents()
-  const incomplete = newSales.find(({ order, needsPrice }) => !order.customer || !order.quantity || needsPrice)
+  const incomplete = newSales.find(({ order, needsPrice }) => !order.customer.trim() || !order.quantity || needsPrice)
   const pendingExpense = expenses.find(row => !row.item)
-  const missing = pendingExpense ? 'Enter item' : incomplete && (!incomplete.order.customer ? 'Enter customer' :
+  const missing = pendingExpense ? 'Enter item' : incomplete && (!incomplete.order.customer.trim() ? 'Enter customer' :
     !incomplete.order.quantity ? 'Add cans' : 'Enter cost')
   const dirty = newSales.length > 0 || typing || draft !== saved || events.dirty
   const combined = [...newSales.map(sale => sale.order), ...orders]
@@ -131,7 +131,8 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
         if (sale.order.id !== id) return sale
         const order = { ...sale.order, ...patch }
         if ('cost' in patch || sale.manual) return { order: { ...order, amounts: undefined }, manual: true, needsPrice: false }
-        const quote = quoteOrder(rates, order.channel ?? '', order.date, order, order.quantity)
+        const quote = quoteOrder(rates, order.channel ?? '', order.date, order, order.quantity,
+          storeRate(stores, order.customer, order.channel ?? ''))
         return { order: { ...order, cost: quote.total ?? 0, amounts: quote.amounts },
           manual: false, needsPrice: quote.total === null }
       }))

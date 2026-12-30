@@ -5,7 +5,8 @@ import { DatePicker } from './date-picker'
 import { Copy, Plus, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ClipboardEvent } from 'react'
 import { useOrderPreview, type Batch, type Order } from './order-preview'
-import { channels, quoteOrder, usePrices, type Rate } from './prices'
+import { channels, quoteOrder, storeRate, usePrices, type Rate, type StoreRate } from './prices'
+import { StoreCustomer } from './store-customer'
 import { FlavorFields } from './order-quantity'
 import { cents } from './amount'
 import { pesos } from './sample'
@@ -21,12 +22,13 @@ function blank(id: number, date: string) {
 type Line = ReturnType<typeof blank>
 
 // A null amount follows pricing. Explicit values (including pasted zeroes) stay fixed.
-function summarize(row: Line, rates?: Rate[]) {
+function summarize(row: Line, rates: Rate[], stores: StoreRate[]) {
   const valid = [row.strawberry, row.ginger].every(value => /^\d{0,6}$/.test(value))
   const strawberry = valid ? Number(row.strawberry) : 0
   const ginger = valid ? Number(row.ginger) : 0
   const quantity = strawberry + ginger || Number(row.quantity)
-  const quote = valid && rates ? quoteOrder(rates, row.channel, row.date, { strawberry, ginger }, quantity) : null
+  const quote = valid ? quoteOrder(rates, row.channel, row.date, { strawberry, ginger }, quantity,
+    storeRate(stores, row.name, row.channel)) : null
   const suggested = quote?.total ?? null
   const amount = row.amount === null ? suggested : cents(row.amount)
   const display = row.amount ?? (suggested === null ? '' : (suggested / 100).toFixed(2))
@@ -39,7 +41,7 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
   close: () => void
   save: (batch: Batch) => void
 }) {
-  const { rates } = usePrices()
+  const { rates, stores } = usePrices()
   const { orders, available, uncounted } = useOrderPreview()
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(new Date())
   const date = matchesPeriod(today) ? today : ''
@@ -54,7 +56,7 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
     form.current?.querySelector<HTMLInputElement>('fieldset input')?.focus()
   }, [])
   const customers = [...new Set(orders.map(order => order.customer))]
-  const lines = rows.map(row => summarize(row, rates))
+  const lines = rows.map(row => summarize(row, rates, stores))
   const active = lines.filter(({ row }) => row.name.trim() || row.quantity || row.amount || row.paid ||
     row.fulfilled || row.strawberry || row.ginger || row.note.trim())
   const remaining = {
@@ -178,9 +180,6 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
     <DetailDialog className="batch-editor batch-sales" title="Batch entry" close={close}>
       <form ref={form} onSubmit={event => { event.preventDefault(); submit() }}>
         <p>Enter advances through a sale. Paste customer, cans, cost and optional notes into Customer.</p>
-        <datalist id="batch-options">
-          {(customers).map(value => <option key={value} value={value} />)}
-        </datalist>
         <div className="batch-scroll">
           <div className="batch-columns" aria-hidden="true">
             {['#', 'Customer', 'Date', 'Sale type', 'Strawberry', 'Ginger', 'Cans', 'Cost (₱)', 'Paid', 'Fulfilled', 'Notes', ''].map(label =>
@@ -196,6 +195,7 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
           return (
             <fieldset key={row.id} onFocus={() => setSelected(row.id)}
               onKeyDownCapture={event => {
+                if ((event.target as HTMLElement).getAttribute('aria-expanded') === 'true') return
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                   navigate(event, index)
                   if (event.defaultPrevented) event.stopPropagation()
@@ -206,9 +206,9 @@ export function BatchEditor({ kind, matchesPeriod, close, save }: {
               <span className="batch-index">{n}</span>
               <div className="batch-grid sale-grid">
                 <label>Customer
-                  <input onPaste={event => paste(event, index)} list="batch-options" placeholder="Customer"
-                    ref={node => { if (node && focus.current === row.id) { node.focus(); focus.current = null } }}
-                    value={row.name} onChange={e => update({ name: e.target.value })} />
+                  <StoreCustomer label="Customer" customers={customers} onPaste={event => paste(event, index)}
+                    inputRef={node => { if (node && focus.current === row.id) { node.focus(); focus.current = null } }}
+                    name={row.name} channel={row.channel} change={(name, channel) => update({ name, channel })} />
                 </label>
                 <DatePicker label="Date" value={row.date} onChange={date => update({ date })} />
                   <label>Sale type

@@ -4,13 +4,14 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { ShellSkeleton } from '@/app/dashboard/skeleton'
 import type { EventRecord } from './event-model'
 import type { Order, Expense } from './order-preview'
-import type { Product, Rate } from './prices'
+import type { Product, Rate, StoreRate } from './prices'
 
 type Snapshot = {
   ledger: { orders: Order[], expenses: Expense[], adjustments: { empty: number | null, ginger: number | null, strawberry: number | null } }
   events: EventRecord[]
   products?: Product[]
   rates?: Rate[]
+  stores?: StoreRate[]
 }
 
 type Store = { data: Snapshot, save: (changes: Partial<Snapshot>) => void, email?: string, reset?: () => void }

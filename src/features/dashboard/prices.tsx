@@ -41,12 +41,20 @@ export function rateAt(rates: Rate[], productId: string, channel: string, date: 
   return latest
 }
 
+export type StoreRate = { name: string, channel: 'Wholesale' | 'Consignment', price: number }
+export const storeKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
+
+export function storeRate(stores: StoreRate[], name: string, channel: string) {
+  return stores.find(s => s.channel === channel && storeKey(s.name) === storeKey(name))
+}
+
 type Split = { strawberry: number, ginger: number }
 type Quote = { total: number | null, hint: string, amounts?: Split }
 
-export function quoteOrder(rates: Rate[], channel: string, date: string, counts: Split, quantity: number): Quote {
-  const strawberry = rateAt(rates, 'strawberry', channel, date)
-  const ginger = rateAt(rates, 'ginger', channel, date)
+export function quoteOrder(rates: Rate[], channel: string, date: string, counts: Split, quantity: number, fixed?: StoreRate): Quote {
+  const override = fixed && { size: 1, price: fixed.price }
+  const strawberry = override ?? rateAt(rates, 'strawberry', channel, date)
+  const ginger = override ?? rateAt(rates, 'ginger', channel, date)
   const unspecified = !counts.strawberry && !counts.ginger
   if (unspecified && (strawberry?.price !== ginger?.price || strawberry?.size !== ginger?.size)) {
     return { total: null, hint: 'Choose flavors or enter a total' }
@@ -72,6 +80,8 @@ export function quoteOrder(rates: Rate[], channel: string, date: string, counts:
 }
 
 const Prices = createContext<{
+  stores: StoreRate[]
+  setStores: (stores: StoreRate[]) => void
   products: Product[]
   rates: Rate[]
   save: (rate: Rate) => void
@@ -80,6 +90,7 @@ const Prices = createContext<{
 } | null>(null)
 
 export function PriceProvider({ children }: { children: ReactNode }) {
+  const [stores, setStores] = useSavedState('stores', [])
   const [products, setProducts] = useSavedState('products', initialProducts)
   const [rates, setRates] = useSavedState('rates', () => initialProducts.flatMap(product =>
     sampleRates.map(rate => ({ ...rate, productId: product.id }))))
@@ -93,7 +104,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
   function setImage(id: string, image?: string) {
     setProducts(current => current.map(product => product.id === id ? { ...product, image } : product))
   }
-  return <Prices.Provider value={{ products, rates, save, addProduct, setImage }}>{children}</Prices.Provider>
+  return <Prices.Provider value={{ stores, setStores, products, rates, save, addProduct, setImage }}>{children}</Prices.Provider>
 }
 
 export function usePrices() {

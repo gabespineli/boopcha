@@ -15,6 +15,7 @@ import { TableHeader, type TableSort } from './table-header'
 import { useOrderPreview } from './order-preview'
 import { OrderNote } from './order-note'
 import { OrderQuantity } from './order-quantity'
+import { StoreCustomer } from './store-customer'
 import { SheetCell } from './sheet-cell'
 import { cents } from './amount'
 import { pesos } from './sample'
@@ -166,10 +167,13 @@ export function CanSales({ title, actions, tabs, tab, onTab, controls, matchesPe
                       <tr key={order.id} className={adding ? 'record-row new-sale' : 'record-row'}>
                         <td className="sale-customer">
                           <div className="customer-cell">
-                            <SheetCell placeholder="Customer" label={'Customer #' + order.id} value={order.customer} commit={customer => {
+                            {adding ? <span className="sheet-cell">
+                              <StoreCustomer label={'Customer #' + order.id} name={order.customer} channel={order.channel ?? 'Retail'}
+                                change={(customer, channel) => editOrder(order.id, { customer, channel })} />
+                            </span> : <SheetCell placeholder="Customer"  label={'Customer #' + order.id} value={order.customer} commit={customer => {
                               if (!customer) return 'Enter a customer.'
                               editOrder(order.id, { customer })
-                            }} />
+                            }} />}
                             {adding ? <button className="remove-sale" aria-label={'Remove sale #' + order.id}
                               onClick={() => removeSale(order.id)}><X size={14} /></button> :
                             <button className="detail-link" aria-haspopup="dialog" onClick={() => setId(order.id)}>

@@ -5,6 +5,7 @@ import { DatePicker } from '@/features/dashboard/date-picker'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Camera, ChevronDown, ChevronRight, History, Pencil, Plus, X } from 'lucide-react'
 import { PageFrame } from '@/features/dashboard/page-frame'
+import { StorePricing } from '@/features/dashboard/store-pricing'
 import { PageHeading, DetailDialog, useListReady } from '@/features/dashboard/ui'
 import { channels, components, rateAt, usePrices, type Product, type Rate } from '@/features/dashboard/prices'
 import { useOrderPreview } from '@/features/dashboard/order-preview'
@@ -366,6 +367,7 @@ export default function Products() {
   const [history, setHistory] = useState<Product>()
   return <PageFrame width="wide" className="dashboard-stack">
     <PageHeading title="Products">
+      <StorePricing />
       <button className="button primary" disabled={!ready} onClick={() => setAdding(true)}>
         <Plus size={16} /> Add product
       </button>
