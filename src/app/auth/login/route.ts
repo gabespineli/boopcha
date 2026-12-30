@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { administratorSession, requestDatabase } from '@/lib/supabase/server'
 import type { Database } from '@/lib/supabase/database.types'
@@ -18,37 +18,44 @@ export async function POST(request: Request) {
     return redirect('/login')
   }
   const setup = action === 'setup'
-  const enrollment = setup ? await administratorSession(true) : null
-  if (setup && !enrollment) return redirect('/login?mode=link&status=expired')
-  const email = String(enrollment?.user.email ?? form.get('email') ?? '').trim().toLowerCase()
-  const allowed = !!email && [process.env.BOOPCHA_ADMIN_EMAIL, process.env.BOOPCHA_ADDITIONAL_ADMIN_EMAIL].includes(email)
-  if (action === 'link') {
-    if (allowed) {
-      const pending = await requestDatabase(true)
-      const { error } = await pending.auth.signInWithOtp({ email, options: { emailRedirectTo: home + '/auth/callback' } })
-      if (error) return redirect('/login?mode=link&status=failed')
-    }
-    return redirect('/login?status=sent')
-  }
+  let email = String(form.get('email') ?? '').trim().toLowerCase()
   const pin = String(form.get('pin') ?? '')
   const denied = () => redirect('/login?status=denied')
-  if (!allowed || !/^[0-9]{6}$/.test(pin)) return denied()
-  if (setup && pin !== form.get('confirm')) return redirect('/login?mode=setup&status=mismatch')
+  if ((action !== 'pin' && !setup) || !/^[0-9]{6}$/.test(pin)) return denied()
   const secret = process.env.BOOPCHA_PIN_SECRET
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!secret || !key) return redirect('/login?status=failed')
   const limits = createClient<Database>('https://tqjktedpvgymkrpiczuk.supabase.co', key, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
-  const password = createHmac('sha256', secret).update(JSON.stringify([email, pin])).digest('base64url')
-  if (enrollment) {
-    const { error } = await enrollment.db.auth.updateUser({ password })
-    if (error && error.code !== 'same_password') return redirect('/login?mode=setup&status=failed')
-    await enrollment.db.auth.signOut({ scope: 'local' })
+  const passwordFor = (account: string) => createHmac('sha256', secret).update(JSON.stringify([account, pin])).digest('base64url')
+  if (setup) {
+    const token = String(form.get('token') ?? '')
+    if (pin !== form.get('confirm') || !/^[A-Za-z0-9_-]{43}$/.test(token)) return denied()
+    const fingerprint = createHash('sha256').update(token).digest('hex')
+    const { data: claim, error } = await limits.rpc('claim_pin_link', { fingerprint }).maybeSingle()
+    if (error) return redirect('/login?status=failed')
+    if (!claim) return redirect('/login?status=expired')
+    email = claim.account
+    const password = passwordFor(email)
+    if (claim.member_id) {
+      const { data } = await limits.auth.admin.getUserById(claim.member_id)
+      if (data.user?.email?.toLowerCase() !== email) return redirect('/login?status=expired')
+      const result = await limits.auth.admin.updateUserById(claim.member_id, { password })
+      if (result.error && result.error.code !== 'same_password') return redirect('/login?status=failed')
+    } else {
+      const { data, error } = await limits.auth.admin.createUser({ email, password, email_confirm: true })
+      if (error || !data.user) return redirect('/login?status=failed')
+      const membership = await limits.from('administrators').insert({ user_id: data.user.id })
+      if (membership.error) return redirect('/login?status=failed')
+    }
+    const enabled = await limits.from('admin_pin_limits').upsert({ account: email, configured: true, attempts: 0, started: new Date().toISOString() })
+    if (enabled.error) return redirect('/login?status=failed')
   } else {
     const { data, error } = await limits.rpc('reserve_pin_attempt', { account_id: email })
     if (error || !data) return denied()
   }
+  const password = passwordFor(email)
   const { error } = await db.auth.signInWithPassword({ email, password })
   if (error) return denied()
   if (!await administratorSession()) {

@@ -79,6 +79,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_pin_link: { Args: { fingerprint: string }; Returns: { account: string; member_id: string | null }[] }
       reserve_pin_attempt: { Args: { account_id: string }; Returns: boolean }
     }
     Enums: {

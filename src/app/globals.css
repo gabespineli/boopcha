@@ -1799,12 +1799,14 @@ tbody[data-expanded=false] > tr:not(:first-child) { pointer-events: none; }
 .workbook-error { position: fixed; inset: 0 0 auto; padding: 12px; color: white; background: #982d48; z-index: 9999; }
 .data-table .sheet-cell input[title^="Missing price"] { color: #8a4300; background: #fff0d3; }
 
-.login-screen { display: grid; place-items: center; min-height: 100dvh; background: #fff6f1; padding: 18px; }
+.login-screen { --line: #dac9c5; --muted-ink: #77585e; --accent: #982140; color: #391f28; display: grid; place-items: center; min-height: 100dvh; background: #fff6f1; padding: 18px; }
 .login-screen form { display: grid; gap: 20px; width: min(100%, 380px); padding: 28px; background: white; border-radius: 24px; box-shadow: 0 12px 44px #51102410; }
 .login-screen img { border-radius: 14px; }
 .login-screen h1 { font-size: 24px; letter-spacing: -.04em; }
 .login-screen label { display: grid; gap: 8px; font-size: 14px; }
 .login-screen input { border: 1px solid var(--line); padding: 12px; border-radius: 10px; min-width: 0; font-size: 16px; }
+.login-screen input::placeholder { color: #88747a; opacity: 1; }
+.login-screen input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .login-screen p { color: var(--muted-ink); font-size: 13px; }
 .login-screen button { min-height: 44px; }
 
