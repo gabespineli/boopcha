@@ -389,7 +389,7 @@ svg {
   margin-block: 12px 18px;
   padding: clamp(12px, 2cqw, 20px);
 }
-.annual-chart .overview-chart-heading { margin-top: 12px; }
+.annual-chart .overview-rechart { margin-top: 12px; }
 .annual-chart .overview-rechart { height: clamp(175px, 25vh, 245px); }
 .annual-chart .overview-metrics {
   display: grid;

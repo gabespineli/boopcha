@@ -1,6 +1,6 @@
 'use client'
 
-import { WorkbookInfo, useWorkbook } from './workbook'
+import { useWorkbook } from './workbook'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -173,7 +173,6 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
         </div>
       </aside>
       <main ref={main} id="main-content" className="main-content" tabIndex={-1}>
-        <WorkbookInfo />
         {children}
       </main>
       {!inSettings && (

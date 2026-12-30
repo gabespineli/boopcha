@@ -107,11 +107,8 @@ export function AnnualChart({ months, year }: { months: Month[], year: string })
     day: years.length > 1 ? name + ' ' + y.slice(2) : name,
     current: byMonth.get(y + '-' + String(index + 1).padStart(2, '0'))?.[metric] ?? null,
   })))
-  const recorded = points.filter(point => point.current !== null)
-  const peak = recorded.reduce((best, point) => (point.current! > best.current! ? point : best), recorded[0])
-
   return (
-    <section className="panel overview-analytics annual-chart" aria-labelledby="annual-title">
+    <section className="panel overview-analytics annual-chart" aria-label={label + " by month · " + year}>
       <div className="overview-metrics" role="group" aria-label="Annual metric">
         {metrics.map(({ id, label }) => {
           const values = months.map(row => row[id]).filter(value => value !== null)
@@ -123,15 +120,7 @@ export function AnnualChart({ months, year }: { months: Month[], year: string })
           </button>
         })}
       </div>
-      <div className="overview-chart-heading">
-        <h2 id="annual-title">{label} by month · {year === 'all' ? 'All years' : year}</h2>
-        <p>{peak ? recorded.length + ' of ' + points.length + ' months recorded · Highest in ' + peak.day + ' (' + pesos(peak.current!) + ')' : metric === 'result' && months.length
-          ? 'Net is pending until each month has recorded expenses and all missing amounts are entered.'
-          : 'No monthly figures recorded yet.'}</p>
-      </div>
-      {months.some(row => row.id.includes('/')) && <p>April–May is included in totals as one combined period and omitted from monthly points.</p>}
-      {months.some(row => row.expenses === null) && <p>Net uses recorded amounts only. Some months have no expense totals.</p>}
-      {peak && <MetricChart points={points} label={label} monthly />}
+      {points.some(point => point.current !== null) && <MetricChart points={points} label={label} monthly />}
     </section>
   )
 }

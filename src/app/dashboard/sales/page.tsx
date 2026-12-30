@@ -114,7 +114,7 @@ export default function Sales() {
     description: tab === tabs[2] ? 'Regular sales less recorded expenses. Events stay separate.'
       : 'Select a cell to edit it. Use Tab or the arrow keys to move between cells.',
     tab, tabs, onTab: (value: string) => setFilter('tab', value),
-    actions: <>
+    actions: tab === tabs[2] ? null : <>
       {tab !== tabs[0] && <button className="button primary" disabled={!ready} onClick={addExpense}>
         <Plus size={15} /> Add expense
       </button>}
@@ -123,10 +123,10 @@ export default function Sales() {
       </button>}
     </>,
     controls: <>
-      <select aria-label="Month" value={month} onChange={e => setFilter('month', e.target.value)}>
+      {tab !== tabs[2] && <select aria-label="Month" value={month} onChange={e => setFilter('month', e.target.value)}>
         <option value="all">All months</option>
         {monthOptions.map(value => <option key={value} value={value}>{monthName.format(new Date('2000-' + value + '-01'))}</option>)}
-      </select>
+      </select>}
       <select aria-label="Year" value={year} onChange={e => setFilter('year', e.target.value)}>
         <option value="all">All years</option>
         {years.map(value => <option key={value} value={value}>{value}</option>)}
@@ -192,7 +192,7 @@ export default function Sales() {
     tableClass: 'summary-sheet',
     columns: ['Month', 'Cans', 'Sales', 'Expenses', 'Net result'],
     chart: <AnnualChart months={summary} year={year} />,
-    rows: summary.filter(row => matchesPeriod(row.id)).map(row =>
+    rows: summary.map(row =>
       [row.id, row.quantity, row.sales, row.expenses ?? 'Missing', row.result ?? 'Pending']),
     rowLabel: (id: string) => months.find(period => period.id === id)!.label,
   }

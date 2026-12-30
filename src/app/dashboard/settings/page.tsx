@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { settingsSection, settingsSections } from '@/features/dashboard/navigation'
 import { PageFrame } from '@/features/dashboard/page-frame'
-import { useWorkbook } from '@/features/dashboard/workbook'
+import { WorkbookInfo, useWorkbook } from '@/features/dashboard/workbook'
 import { stock } from '@/features/dashboard/sample'
 
 const details = {
@@ -24,6 +24,7 @@ export default function Settings() {
       <dl className="settings-summary">
         {(email && section === 'account' ? [['Administrator', email]] : details[section]).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
+      {section === 'account' && <WorkbookInfo />}
       {email && section === 'account' && <form action="/auth/login" method="post">
         <button className="button" name="action" value="logout">Sign out</button>
       </form>}
