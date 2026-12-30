@@ -56,6 +56,7 @@ test('phone sale picker works inside a modal and reprices using the chosen perio
 test('product rates use the shared calendar', async ({ page }) => {
   await page.goto('/dashboard/products')
   const calendar = page.getByRole('dialog', { name: 'Calendar' })
+  await page.getByRole('button', { name: 'Selling prices' }).click()
   await page.getByLabel('Change Retail rate for Ginger Lemon').click()
   await page.getByLabel('Open calendar').click()
   await calendar.getByLabel('Next month').click()

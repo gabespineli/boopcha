@@ -3,10 +3,11 @@
 import { DatePicker } from '@/features/dashboard/date-picker'
 
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { Camera, ChevronDown, ChevronRight, History, Pencil, Plus, X } from 'lucide-react'
+import { Camera, ChevronRight, History, Pencil, Plus, X } from 'lucide-react'
 import { PageFrame } from '@/features/dashboard/page-frame'
 import { StorePricing } from '@/features/dashboard/store-pricing'
-import { PageHeading, DetailDialog, useListReady } from '@/features/dashboard/ui'
+import { Breakdown as CostBreakdown, modelCost } from './cost-model'
+import { ListViews, PageHeading, DetailDialog, useListReady } from '@/features/dashboard/ui'
 import { channels, components, rateAt, usePrices, type Product, type Rate } from '@/features/dashboard/prices'
 import { useOrderPreview } from '@/features/dashboard/order-preview'
 import { pesos } from '@/features/dashboard/sample'
@@ -78,18 +79,17 @@ function ImageEditor({ product, close }: { product: Product, close: () => void }
   </DetailDialog>
 }
 
-function ProductCard({ product, date, edit, history }: {
+function ProductCard({ product, date, edit, history, pricing }: {
+  pricing: boolean
   product: Product, date: string, edit: (rate: Rate) => void, history: () => void
 }) {
   const { rates } = usePrices()
   const ready = useListReady()
   const [photo, setPhoto] = useState(false)
-  const [more, setMore] = useState(false)
   const { available, uncounted } = useOrderPreview()
   const { id, name } = product
   const count = id === 'strawberry' || id === 'ginger' ? available[id] : null
   const retail = rateAt(rates, id, 'Retail', date)
-  const visibleChannels = more ? channels : ['Retail', 'Wholesale']
 
   return <article className="product-card" data-flavor={id} aria-label={name}>
     <header>
@@ -100,18 +100,21 @@ function ProductCard({ product, date, edit, history }: {
       </button>
       <div>
         <h2>{name}</h2>
-        <p className="product-stock">{count === null ? 'Pricing only' : uncounted.some(key => key === id) ? 'Count needed' : count + (count === 1 ? ' can' : ' cans') + ' available now'}</p>
+        <p className="product-stock">{count === null ? 'Not tracked in inventory' : uncounted.some(key => key === id) ? 'Count needed' : count + (count === 1 ? ' can' : ' cans') + ' available now'}</p>
         <p className="product-price">{retail ? <>
           <strong>{perCan(retail)}</strong> / can · Retail
         </> : 'No retail rate'}</p>
       </div>
     </header>
+    {!pricing ? <CostBreakdown product={product} retail={retail && Math.round(retail.price / retail.size)} /> :
     <div className="product-rates">
       <div className="product-columns"><span>Sale type</span><span>Price</span><span>Cost / can</span><span>Margin / can</span></div>
-      {visibleChannels.map(channel => {
+      {channels.map(channel => {
         const rate = rateAt(rates, id, channel, date)
-        const estimate = rate && marginPerCan(rate)
-        return <button key={channel} className="product-row" disabled={!ready}
+        const cost = modelCost(product)
+        const estimate = rate && (cost === undefined ? marginPerCan(rate) : { cost, margin: rate.price / rate.size - cost })
+        return <div className="channel-block" key={channel}>
+          <button className="product-row" disabled={!ready}
           aria-label={(rate ? 'Change ' : 'Add ') + channel + ' rate for ' + name}
           onClick={() => edit({ productId: id, channel, start: date, size: rate?.size ?? 1,
             price: rate?.price ?? 0, costs: rate?.costs ?? {}, note: rate?.start === date ? rate.note : '' })}>
@@ -122,13 +125,12 @@ function ProductCard({ product, date, edit, history }: {
             <span>{estimate ? pesos(Math.round(estimate.margin)) : '—'}</span>
             <Pencil size={14} />
           </> : <span className="product-add"><Plus size={14} /> Add rate</span>}
-        </button>
+          </button>
+          {channel !== 'Retail' && <StorePricing product={product} channel={channel} rate={rate} />}
+        </div>
       })}
-    </div>
+    </div>}
     <footer className="product-actions">
-      <button disabled={!ready} aria-expanded={more} onClick={() => setMore(!more)}>
-        {more ? 'Fewer sale types' : 'More sale types'} <ChevronDown size={15} />
-      </button>
       <button className="product-history" disabled={!ready} aria-haspopup="dialog" onClick={event => { event.currentTarget.focus({ preventScroll: true }); history() }}>
         <History size={16} /> View price history
       </button>
@@ -199,8 +201,11 @@ function RateEditor({ initial, close, done }: {
     if (amount === null) invalidCost ||= key
     else if (amount !== undefined) costs[key] = amount
   }
+  const currentCost = modelCost(product)
   const estimate = price && Number.isInteger(count) && count >= (pack ? 2 : 1)
-    ? marginPerCan({ price, size: count, costs }) : null
+    ? currentCost === undefined ? marginPerCan({ price, size: count, costs })
+      : { cost: currentCost, margin: price / count - currentCost }
+    : null
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -231,10 +236,12 @@ function RateEditor({ initial, close, done }: {
           {estimate && <span>Cost {pesos(estimate.cost)} / can</span>}
         </summary>
         <div>
+          {currentCost !== undefined ? <small>Cost per can comes from the saved product model.</small> : <>
           <small>Estimated costs per can (₱). Enter 0 for unused items.</small>
           {components.map(key => <label key={key}>{key}<input inputMode="decimal" placeholder="Unknown"
             value={costInput[key] ?? (costs[key] === undefined ? '' : costs[key] / 100)}
             onChange={e => setCostInput({ ...costInput, [key]: e.target.value })} /></label>)}
+          </>}
           <label className="rate-note">Pricing notes<textarea rows={2} value={note ?? existing?.note ?? ''}
             onChange={e => setNote(e.target.value)} placeholder="What changed and why?" /></label>
         </div>
@@ -312,7 +319,7 @@ function PriceHistory({ product, close }: { product: Product, close: () => void 
   const dialog = useRef<HTMLDialogElement>(null)
   const { rates } = usePrices()
   const [filter, setFilter] = useState('')
-  const periods = rates.filter(r => r.productId === product.id && (!filter || r.channel === filter))
+  const periods = rates.filter(r => r.productId === product.id && r.channel !== 'Custom order' && (!filter || r.channel === filter))
     .sort((a, b) => b.start.localeCompare(a.start))
   const nextStart = new Map<string, string>()
 
@@ -364,17 +371,19 @@ export default function Products() {
   const date = manilaDate.format(new Date())
   const [editor, setEditor] = useState<Rate>()
   const [adding, setAdding] = useState(false)
+  const [view, setView] = useState<'cost' | 'pricing'>('cost')
   const [history, setHistory] = useState<Product>()
   return <PageFrame width="wide" className="dashboard-stack">
     <PageHeading title="Products">
-      <StorePricing />
       <button className="button primary" disabled={!ready} onClick={() => setAdding(true)}>
         <Plus size={16} /> Add product
       </button>
     </PageHeading>
     <section className="list-surface">
-      <div className="product-grid">
-        {products.map(product => <ProductCard key={product.id} product={product} date={date} edit={setEditor}
+      <ListViews label="Product views" value={view} onChange={setView}
+        options={[{ id: 'cost', label: 'Cost breakdown' }, { id: 'pricing', label: 'Selling prices' }]} />
+      <div className="product-grid" data-view={view}>
+        {products.map(product => <ProductCard pricing={view === 'pricing'} key={product.id} product={product} date={date} edit={setEditor}
           history={() => setHistory(product)} />)}
       </div>
     </section>

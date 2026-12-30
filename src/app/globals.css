@@ -1820,13 +1820,13 @@ tbody[data-expanded=false] > tr:not(:first-child) { pointer-events: none; }
   box-shadow: 0 8px 24px #42172520; color: inherit;
 }
 .store-options:popover-open { max-block-size: 245px; }
-.store-options [role=option], .store-line {
+.store-options [role=option] {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; width: 100%; min-height: 44px; padding: 8px;
   text-align: left; font-size: 13px; font-weight: 400; cursor: pointer;
   border-radius: 8px; overflow-wrap: anywhere;
 }
-.store-options [role=option] > span, .store-line span { color: var(--accent); flex-shrink: 0; }
-.store-options [role=option]:is(:hover,[aria-selected=true]), .store-line:hover { background: #fff2ec; }
-.store-line { border-top: 1px solid #f1d6cd; margin-top: 6px; }
+.store-options [role=option] > span { color: var(--accent); max-width: 65%; white-space: normal; text-align: right; }
+.store-options [role=option]:is(:hover,[aria-selected=true]) { background: #fff2ec; }
+
 .chosen-store { display: block; padding: 0 6px 4px; font-size: 11px; white-space: normal; color: var(--accent); }

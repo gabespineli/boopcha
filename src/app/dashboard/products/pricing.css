@@ -192,3 +192,32 @@
 .photo-content small { color: var(--muted-ink); }
 .photo-content footer { display: flex; justify-content: flex-end; gap: 8px; width: 100%; padding-top: 14px; border-top: 1px solid var(--line); }
 .photo-reset, .photo-content [role=alert] { color: var(--accent); font-size: 13px; }
+
+.channel-block + .channel-block { border-top: 1px solid var(--line); }
+.company-rates { margin: -2px 6px 9px; font-size: 13px; background: #fff7f3; border-radius: 9px; }
+.company-rates summary, .company-rates > div button {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  min-height: 36px; cursor: pointer; width: 100%; border-radius: 8px;
+}
+.company-rates summary { list-style: none; color: var(--accent); font-weight: 550; }
+.company-rates summary::-webkit-details-marker { display: none; }
+.company-rates summary span { padding: 1px 7px; border-radius: 12px; background: #ffe4da; font-size: 12px; }
+.company-rates summary svg:last-child, .company-rates > div button span { margin-left: auto; }
+.company-rates[open] summary svg:last-child { transform: rotate(180deg); }
+.company-rates > div { padding: 0 4px 4px; }
+.company-rates > div button { background: white; border-radius: 0; min-height: 40px; border-top: 1px solid var(--line); }
+.company-rates > div button strong { font-weight: 550; text-align: left; overflow-wrap: anywhere; }
+.company-rates > div button span { text-align: right; flex-shrink: 0; }
+.company-rates > div button small { display: block; color: var(--muted-ink); }
+.company-rates > div button svg { flex-shrink: 0; color: var(--muted-ink); }
+.company-rates .add-company { color: var(--accent); border-radius: 0 0 6px 6px; }
+.company-rates summary:hover, .company-rates > div button:hover { background: #ffede6; }
+.rate-dialog label.both-drinks { display: flex; align-items: center; gap: 8px; }
+.rate-dialog .both-drinks input { width: 16px; height: 16px; min-height: 0; accent-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .company-rates summary svg:last-child { transition: transform .16s; }
+  .company-rates[open] > div { animation: history-shade .18s ease; }
+}
+@media (max-width: 700px) {
+  .company-rates summary, .company-rates > div button { min-height: 44px; }
+}

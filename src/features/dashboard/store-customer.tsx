@@ -1,8 +1,17 @@
 import { useId, useLayoutEffect, useRef, useState, type ClipboardEventHandler } from 'react'
 import { usePopoverPosition } from './use-popover-position'
-import { storeKey, storeRate, usePrices } from './prices'
+import { storeKey, storeRate, storePrices, type StoreRate, usePrices } from './prices'
 import { focusCell, moveCell } from './sheet-cell'
 import { pesos } from './sample'
+
+function describe(store: StoreRate) {
+  const { strawberry, ginger } = storePrices(store)
+  if (strawberry === ginger) return store.channel + ' · ' + pesos(strawberry) + '/can'
+  const lines = []
+  if (strawberry !== undefined) lines.push('Strawberry ' + pesos(strawberry))
+  if (ginger !== undefined) lines.push('Ginger ' + pesos(ginger))
+  return store.channel + ' · ' + lines.join(' / ')
+}
 
 export function StoreCustomer({ label, name, channel, change, customers, inputRef, onPaste }: {
   label: string
@@ -20,10 +29,14 @@ export function StoreCustomer({ label, name, channel, change, customers, inputRe
   const [search, setSearch] = useState(false)
   const [active, setActive] = useState(-1)
   const query = storeKey(name)
-  const selected = storeRate(stores, name, channel)
-  const matches = query ? stores.filter(s => storeKey(s.name).includes(query)) : []
+  const orderStores = stores.filter(s => {
+    const prices = storePrices(s)
+    return prices.strawberry !== undefined || prices.ginger !== undefined
+  })
+  const selected = storeRate(orderStores, name, channel)
+  const matches = query ? orderStores.filter(s => storeKey(s.name).includes(query)) : []
   const options = [
-    ...matches.map(s => ({ ...s, detail: s.channel + ' · ' + pesos(s.price) + '/can' })),
+    ...matches.map(s => ({ ...s, detail: describe(s) })),
     ...(query ? customers ?? [] : []).filter(c => storeKey(c).includes(query) &&
       !matches.some(s => storeKey(s.name) === storeKey(c))).slice(0, 6)
       .map(c => ({ name: c, channel, detail: '' })),
@@ -48,7 +61,7 @@ export function StoreCustomer({ label, name, channel, change, customers, inputRe
     <input ref={node => { input.current = node; inputRef?.(node) }} aria-label={label} placeholder="Customer"
       autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={id}
       aria-activedescendant={open && active >= 0 ? id + '-' + active : undefined}
-      title={selected ? selected.channel + ' · ' + pesos(selected.price) + '/can' : label}
+      title={selected ? describe(selected) : label}
       value={name} onPaste={onPaste} onMouseDown={focusCell}
       onFocus={() => { setSearch(true); setActive(-1) }}
       onClick={() => setSearch(true)}
@@ -71,7 +84,7 @@ export function StoreCustomer({ label, name, channel, change, customers, inputRe
           pick(active)
         } else if (!customers) moveCell(e)
       }} />
-    {!customers && selected && <small className="chosen-store">{selected.channel} · {pesos(selected.price)}/can</small>}
+    {!customers && selected && <small className="chosen-store">{describe(selected)}</small>}
     <span popover="manual" id={id} role="listbox" aria-label="Store suggestions" className="store-options" ref={panel}>
       {open && options.map((option, i) =>
         <span key={i} role="option" id={id + '-' + i} aria-selected={active === i}
