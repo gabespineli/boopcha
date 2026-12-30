@@ -138,10 +138,9 @@ export default function Sales() {
   const summary = tab === tabs[2] ? inYear.map(({ id, days }) => {
     const total = (key: 'sales' | 'expenses' | 'quantity') => days.reduce((sum, day) => sum + day[key], 0)
     const sales = total('sales')
-    const items = entries.filter(entry => entry.date.startsWith(id))
-    const partial = items.some(entry => entry.placeholder) || orders.some(row => row.month === id && row.placeholder)
-    const expenses = items.length && items.every(entry => !entry.needsPrice) ? total('expenses') : null
-    return { id, quantity: total('quantity'), sales, expenses, result: partial || expenses === null ? null : sales - expenses }
+    const expenses = entries.some(entry => entry.date.startsWith(id) && !entry.placeholder && !entry.needsPrice)
+      ? total('expenses') : null
+    return { id, quantity: total('quantity'), sales, expenses, result: sales - (expenses ?? 0) }
   }) : []
   const view = tab === tabs[1] ? {
     tableClass: 'expense-sheet',
@@ -176,6 +175,7 @@ export default function Sales() {
         mode={label === 'Total price' ? 'decimal' : label === 'Qty' ? 'numeric' : 'text'}
         commit={text => {
           if (label === 'Total price') {
+            if (!text) return editExpense(index, { amount: 0, placeholder: true, needsPrice: false })
             const amount = cents(text)
             if (amount === null) return 'Enter a valid amount.'
             editExpense(index, { amount, needsPrice: false })
@@ -200,7 +200,7 @@ export default function Sales() {
   return (
     <div ref={container}>
       {live && (orders.some(row => row.placeholder) || entries.some(row => row.placeholder)) &&
-        <p className="ledger-warning">Totals include known amounts only. Missing prices keep affected months’ net results pending.</p>}
+        <p className="ledger-warning">Totals include known amounts only. Net results are provisional where amounts are missing.</p>}
       {tab === tabs[0] ? <CanSales saleDate={saleDate} periodKey={year + month} key={revision} {...common}
         matchesPeriod={matchesPeriod} periodChanged={month !== 'all' || year !== currentYear} /> :
         <PreviewList incremental key={tab + year + month + revision} {...common} {...view}

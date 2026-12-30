@@ -74,8 +74,8 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
   const { orders, expenses, adjustments } = draft
   const events = useEvents()
   const incomplete = newSales.find(({ order, needsPrice }) => !order.customer || !order.quantity || needsPrice)
-  const pendingExpense = expenses.find(row => !row.item || row.needsPrice)
-  const missing = pendingExpense ? (!pendingExpense.item ? 'Enter item' : 'Enter total price') : incomplete && (!incomplete.order.customer ? 'Enter customer' :
+  const pendingExpense = expenses.find(row => !row.item)
+  const missing = pendingExpense ? 'Enter item' : incomplete && (!incomplete.order.customer ? 'Enter customer' :
     !incomplete.order.quantity ? 'Add cans' : 'Enter cost')
   const dirty = newSales.length > 0 || typing || draft !== saved || events.dirty
   const combined = [...newSales.map(sale => sale.order), ...orders]
@@ -118,7 +118,8 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
   }
   function commit() {
     events.commit()
-    const next = newSales.length ? { ...draft, orders: combined } : draft
+    const next = { ...draft, orders: combined, expenses: expenses.map(row =>
+      row.needsPrice ? { ...row, needsPrice: false, placeholder: true } : row) }
     setSaved(next)
     setDraft(next)
     setNewSales([])
@@ -143,7 +144,7 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
       order.id === id ? { ...order, ...patch, amounts: resetSplit ? undefined : order.amounts } : order) }))
   }
   function editExpense(index: number, patch: Partial<Expense>) {
-    if ('amount' in patch) patch = { ...patch, placeholder: false }
+    if ('amount' in patch && !patch.placeholder) patch = { ...patch, placeholder: false }
     setDraft(current => ({ ...current, expenses: current.expenses.map((row, i) =>
       i === index ? { ...row, ...patch } : row) }))
   }

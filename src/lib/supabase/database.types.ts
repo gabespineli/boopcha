@@ -14,6 +14,28 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_pin_limits: {
+        Row: {
+          account: string
+          attempts: number
+          configured: boolean
+          started: string
+        }
+        ComputedFields: never
+        Insert: {
+          account: string
+          attempts?: number
+          configured?: boolean
+          started?: string
+        }
+        Update: {
+          account?: string
+          attempts?: number
+          configured?: boolean
+          started?: string
+        }
+        Relationships: []
+      }
       administrators: {
         Row: {
           created_at: string
@@ -57,7 +79,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      reserve_pin_attempt: { Args: { account_id: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

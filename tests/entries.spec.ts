@@ -469,3 +469,13 @@ test('inventory shows holds and previews signed adjustments and recounts', async
   await page.getByRole('button', { name: 'Discard' }).click()
   await expect(page.getByLabel('On hand Strawberry Hibiscus')).toHaveValue('62')
 })
+test('missing expense amounts save without blocking net', async ({ page }) => {
+  await page.goto('/dashboard/sales?tab=Expenses')
+  await page.getByRole('button', { name: 'Add expense' }).click()
+  await page.getByLabel('Item row 1', { exact: true }).fill('Awaiting receipt')
+  await page.keyboard.press('Tab')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByLabel('Total price row 1', { exact: true })).toHaveValue('Missing')
+  await page.getByRole('button', { name: 'Summary', exact: true }).click()
+  await expect(page.locator('tbody tr').first()).toContainText('59,185')
+})

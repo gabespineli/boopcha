@@ -130,6 +130,7 @@ export function AnnualChart({ months, year }: { months: Month[], year: string })
           : 'No monthly figures recorded yet.'}</p>
       </div>
       {months.some(row => row.id.includes('/')) && <p>April–May is included in totals as one combined period and omitted from monthly points.</p>}
+      {months.some(row => row.expenses === null) && <p>Net uses recorded amounts only. Some months have no expense totals.</p>}
       {peak && <MetricChart points={points} label={label} monthly />}
     </section>
   )
