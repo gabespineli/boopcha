@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowLeft,
   CircleUserRound,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react'
@@ -14,7 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { dashboardReturn, dashboardSections, settingsHref, settingsPath, settingsSection, settingsSections } from './navigation'
 
-export function DashboardShell({ children, email }: { children: ReactNode; email: string }) {
+export function DashboardShell({ children }: { children: ReactNode }) {
   const account = useWorkbook()?.email
   const pathname = usePathname()
   const router = useRouter()
@@ -22,7 +23,6 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
   const inSettings = pathname === settingsPath
   const section = settingsSection(search.get('section'))
   const returnTo = dashboardReturn(search.get('returnTo'))
-  const origin = inSettings ? returnTo : pathname + (search.size ? '?' + search.toString() : '')
   const main = useRef<HTMLElement>(null)
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -138,24 +138,18 @@ export function DashboardShell({ children, email }: { children: ReactNode; email
             <CircleUserRound size={17} strokeWidth={1.8} aria-hidden="true" />
             <span>Account</span>
           </button>
-          <div
-            id="dashboard-account"
-            className="account-popover"
-            popover="auto"
-            role="group"
-            aria-label="Account"
-          >
-            <p className="account-email">{account ?? email}</p>
-            <Link className="account-logout" href={settingsHref('account', origin)} replace={inSettings}
-              onClick={(event) => {
-                event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
-                if (inSettings && section === 'account') document.getElementById('settings-heading')?.focus()
-              }}>
-              <CircleUserRound size={16} /> Manage account
-            </Link>
-          </div>
         </nav>
       </aside>
+      <div id="dashboard-account" className="account-popover" popover="auto" role="group" aria-label="Account">
+        {account ? <>
+          <p className="account-email"><small>Signed in as</small>{account}</p>
+          <form action="/auth/login" method="post">
+            <button className="account-logout" name="action" value="logout">
+              <LogOut size={16} aria-hidden="true" /> Sign out
+            </button>
+          </form>
+        </> : <p className="account-preview">Local preview · No account signed in</p>}
+      </div>
       <aside className="settings-sidebar" inert={!inSettings} aria-hidden={!inSettings}>
         <div className="settings-sidebar-inner">
           <Link className="settings-back" href={returnTo} replace>

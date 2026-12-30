@@ -13,7 +13,9 @@ test('overview, navigation and settings return', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0)
   await expect(page.locator('tbody tr')).toHaveCount(3)
   await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByText('Manage account').click()
+  await expect(page.getByText('Local preview · No account signed in')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.goto('/dashboard/settings?section=account&returnTo=/dashboard/inventory')
   await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible()
   await page.getByText('Stock alerts').click()
   await page.getByText('Back to dashboard').click()
@@ -46,9 +48,9 @@ for (const width of [360, 768, 1366]) {
       const pill = await page.locator('.mobile-sections').boundingBox()
       expect(pill!.x).toBeGreaterThan(0)
       expect(pill!.y + pill!.height).toBeLessThan(820)
-      await page.getByRole('link', { name: 'Manage account' }).click()
-      await expect(page.locator('h1')).toHaveText('Account')
-      await page.getByText('Back to dashboard').click()
+      await page.getByRole('button', { name: 'Account' }).click()
+      await expect(page.getByText('Local preview · No account signed in')).toBeVisible()
+      await page.keyboard.press('Escape')
     }
     for (const name of ['Overview', 'Orders', 'Products', 'Events', 'Inventory']) {
       await page.getByRole('navigation', { name: width <= 700 ? 'Quick navigation' : 'Dashboard' }).getByRole('link', { name, exact: true }).click()
@@ -69,7 +71,7 @@ for (const width of [360, 768, 1366]) {
   })
 }
 
-test('return from Settings to the same month and view', async ({ page }) => {
+test('account menu preserves the month and view', async ({ page }) => {
   await page.goto('/dashboard/sales')
   const month = page.getByRole('combobox', { name: 'Month' })
   await month.click()
@@ -86,8 +88,8 @@ test('return from Settings to the same month and view', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Expenses', exact: true })).toBeFocused()
   await expect(page.getByRole('checkbox')).toHaveCount(0)
   await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByText('Manage account').click()
-  await page.getByText('Back to dashboard').click()
+  await expect(page.getByText('Local preview · No account signed in')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(month).toHaveValue('11')
   await expect(year).toHaveValue('2026')
   await expect(page.getByRole('button', { name: 'Expenses', exact: true })).toHaveAttribute('aria-pressed', 'true')

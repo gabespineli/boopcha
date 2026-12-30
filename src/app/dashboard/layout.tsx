@@ -11,7 +11,7 @@ import { DashboardShell } from '@/features/dashboard/shell'
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const dashboard = (
-    <DashboardShell email="Local preview">
+    <DashboardShell>
       <EventPreviewProvider>
         <PriceProvider><OrderPreviewProvider>{children}</OrderPreviewProvider></PriceProvider>
       </EventPreviewProvider>

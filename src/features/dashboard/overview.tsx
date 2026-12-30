@@ -7,7 +7,7 @@ import { MetricChart, metrics, type Metric } from './metric-chart'
 import { useOrderPreview } from './order-preview'
 import { chartDays } from './regular-totals'
 import { pesos } from './sample'
-import { dashboardSections, settingsHref } from './navigation'
+import { dashboardSections } from './navigation'
 import { PageHeading } from './ui'
 
 const ranges = [
@@ -39,9 +39,9 @@ export function Overview() {
   return (
     <>
       <PageHeading title="Overview">
-        <Link className="mobile-account" href={settingsHref('account', '/dashboard')} aria-label="Manage account">
+        <button type="button" className="mobile-account" popoverTarget="dashboard-account" aria-label="Account">
           <CircleUserRound size={22} aria-hidden="true" />
-        </Link>
+        </button>
       </PageHeading>
       {!activity.length ? <section className="panel overview-analytics">
         <h2>Monthly records</h2>
