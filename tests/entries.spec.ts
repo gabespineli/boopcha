@@ -175,18 +175,16 @@ test('tracker columns paste into sales and uncategorized expenses', async ({ pag
   await expect(page.getByLabel('Item row 1', { exact: true })).toHaveValue('Supplies')
 })
 
-test('fill cans previews a complete batch and discards both flavor changes together', async ({ page }) => {
+test('inventory shows product art and adjusts finished stock independently', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await page.goto('/dashboard/inventory')
   await expect(page.getByRole('button', { name: 'Fill cans' })).toHaveCount(0)
-  await page.getByLabel('Use empty cans for increases').check()
-  await page.getByLabel('On hand Ginger Lemon').fill('121')
-  await page.getByLabel('On hand Ginger Lemon').press('Enter')
-  await expect(page.getByText('Only 84 empty cans left.')).toBeVisible()
+  await expect(page.getByLabel('Filling cans')).toHaveCount(0)
+  await expect(page.locator('.stock-art')).toHaveCount(3)
   await page.getByLabel('On hand Ginger Lemon').fill('46')
   await page.getByLabel('On hand Ginger Lemon').press('Enter')
-  for (let i = 0; i < 4; i++) await page.getByLabel('Increase Strawberry Hibiscus available').click()
-  await expect(page.getByLabel('On hand Empty cans')).toHaveValue('70')
+  for (let i = 0; i < 4; i++) await page.getByLabel('Increase Strawberry Hibiscus on hand').click()
+  await expect(page.getByLabel('On hand Empty cans')).toHaveValue('84')
   await expect(page.getByLabel('Available Ginger Lemon')).toHaveValue('34')
   await expect(page.getByLabel('Available Strawberry Hibiscus')).toHaveValue('42')
   await page.getByRole('button', { name: 'Discard' }).click()
@@ -310,23 +308,23 @@ test('sales dates display, edit and search in month/day/year order', async ({ pa
   await expect(date).toBeVisible()
 })
 
-test('sales table puts notes after dates and right-aligns orders and costs', async ({ page }) => {
+test('sales table puts notes last and right-aligns orders and costs', async ({ page }) => {
   await page.goto('/dashboard/sales')
   const table = page.locator('.can-sales')
   const headers = table.getByRole('columnheader')
-  await expect(headers).toHaveText(['Customer', 'Date', 'Notes', 'Payment', 'Fulfillment', 'Order', 'Cost'])
+  await expect(headers).toHaveText(['Customer', 'Date', 'Payment', 'Fulfillment', 'Order', 'Cost', 'Notes'])
   await expect(headers.nth(5)).toHaveCSS('text-align', 'right')
-  await expect(headers.last()).toHaveCSS('text-align', 'right')
+  await expect(headers.nth(4)).toHaveCSS('text-align', 'right')
   const cells = table.locator('.record-row').first().getByRole('cell')
   await expect(cells.nth(1).locator('input')).toHaveValue('12/28/2026')
-  await expect(cells.nth(2).getByLabel('Add note for order #1043')).toBeVisible()
-  await expect(cells.nth(5)).toContainText('4 cans')
-  const rightGap = await cells.nth(5).getByRole('button').evaluate(button =>
+  await expect(cells.last().getByLabel('Add note for order #1043')).toBeVisible()
+  await expect(cells.nth(4)).toContainText('4 cans')
+  const rightGap = await cells.nth(4).getByRole('button').evaluate(button =>
     button.getBoundingClientRect().right - button.querySelector('svg')!.getBoundingClientRect().right)
   expect(rightGap).toBeGreaterThanOrEqual(0)
   expect(rightGap).toBeLessThanOrEqual(6)
-  await expect(cells.last().locator('input')).toHaveValue('₱540')
-  await expect(cells.last().locator('input')).toHaveCSS('text-align', 'right')
+  await expect(cells.nth(5).locator('input')).toHaveValue('₱540')
+  await expect(cells.nth(5).locator('input')).toHaveCSS('text-align', 'right')
 })
 
 test('monthly subtotals use the order and cost columns and stay clickable', async ({ page }) => {
@@ -334,7 +332,7 @@ test('monthly subtotals use the order and cost columns and stay clickable', asyn
   const december = page.getByRole('rowgroup', { name: 'December 2026' })
   const totals = december.locator('.month-group')
   const first = december.locator('.record-row').first()
-  for (const width of [1341, 985, 820]) {
+  for (const width of [1341, 985, 820, 667]) {
     await page.setViewportSize({ width, height: 715 })
     for (const column of ['.sale-qty', '.sale-cost']) {
       const summary = await totals.locator(column).boundingBox()
@@ -415,7 +413,7 @@ test('dates and calendar have separate space and row whitespace does not open de
     expect(icon!.x).toBeGreaterThan(rect!.x + rect!.width)
   }
   await page.setViewportSize({ width: 1341, height: 715 })
-  await page.locator('.record-row td.sale-notes').first().click({ position: { x: 96, y: 10 } })
+  await page.locator('.record-row td.sale-notes').first().click({ position: { x: 2, y: 10 } })
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
@@ -461,9 +459,9 @@ test('inventory shows holds and previews signed adjustments and recounts', async
   await panel.getByText('Done').click()
   await expect(page.getByLabel('Available Strawberry Hibiscus')).toHaveValue('50')
   await page.setViewportSize({ width: 360, height: 740 })
-  await page.getByLabel('Adjust Strawberry Hibiscus available').click()
+  await page.getByLabel('Adjust Strawberry Hibiscus on hand').click()
   await panel.getByLabel('Adjustment type').selectOption('to')
-  await panel.getByLabel('Quantity').fill('40')
+  await panel.getByLabel('Quantity').fill('64')
   await panel.getByText('Done').click()
   await expect(page.getByLabel('On hand Strawberry Hibiscus')).toHaveValue('64')
   await page.getByRole('button', { name: 'Discard' }).click()

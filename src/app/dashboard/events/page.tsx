@@ -16,14 +16,6 @@ import { useEvents, toDraft, parseEvent, type Item } from '@/features/dashboard/
 import { pesos } from '@/features/dashboard/sample'
 import './events.css'
 
-const columns = [
-  { label: 'Event', sortBy: 'name' },
-  { label: 'Date', sortBy: 'date' },
-  { label: 'Revenue', sortBy: 'revenue' },
-  { label: 'Expenses', sortBy: 'expenses' },
-  { label: 'Net result', sortBy: 'result' },
-] as const
-type SortKey = typeof columns[number]['sortBy']
 const money = (amount: number | null) => amount === null ? 'Pending' : pesos(amount)
 const yearLabel = new Intl.DateTimeFormat('en-PH', { year: 'numeric', timeZone: 'Asia/Manila' })
 const monthLabel = new Intl.DateTimeFormat('en-PH', { month: 'long', timeZone: 'Asia/Manila' })
@@ -86,8 +78,6 @@ export default function Events() {
   const [month, setMonth] = useState('all')
   const ready = useListReady()
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState('date-desc')
-  const [column, direction] = sort.split('-') as [SortKey, string]
   const [opened, setOpened] = useState<string[] | null>(null)
   const [adding, setAdding] = useState(false)
   const years = [...new Set([currentYear, ...events.map(event => event.date.slice(0, 4))])].sort().reverse()
@@ -100,18 +90,12 @@ export default function Events() {
       event.date, event.end, event.cans === null ? null : event.cans + ' cans',
       money(event.expenses), money(event.revenue), money(event.result),
       ...event.costs.concat(event.income).flatMap(line => [line.label, pesos(line.amount)])))
-  if (sort !== 'recent') rows.sort((a, b) => {
-    const left = a[column], right = b[column]
-    if (left === null || right === null) return Number(left === null) - Number(right === null)
-    const order = typeof left === 'number' ? left - Number(right) : left.localeCompare(String(right))
-    return direction === 'asc' ? order : -order
-  })
-  const newest = rows.reduce<typeof rows[number] | undefined>((latest, row) =>
-    !latest || row.date > latest.date ? row : latest, undefined)
+    .sort((a, b) => b.date.localeCompare(a.date))
+  const newest = rows[0]
   const visible = opened ?? (newest ? [newest.id] : [])
   return (
     <PageFrame width="wide" className="dashboard-stack">
-      <PageHeading title="Events" description="Select a cell to edit. Use Tab or the arrow keys to move between items.">
+      <PageHeading title="Events">
         <button className="button primary" disabled={!ready || dirty} onClick={() => setAdding(true)}><Plus size={15} /> Add event</button>
       </PageHeading>
       <section inert={!ready} className="list-surface" aria-label="Events">
@@ -133,20 +117,13 @@ export default function Events() {
             <option value="all">All years</option>
             {years.map(value => <option key={value} value={value}>{value}</option>)}
           </select>
-          <select aria-label="Sort events" value={sort} onChange={event => setSort(event.target.value)}>
-            <option value="recent">Last edited</option>
-            {columns.map(({ label, sortBy }) => <optgroup key={sortBy} label={label}>
-              <option value={sortBy + '-desc'}>{sortBy === 'date' ? 'Newest first' : label + (sortBy === 'name' ? ' Z–A' : ' ↓')}</option>
-              <option value={sortBy + '-asc'}>{sortBy === 'date' ? 'Oldest first' : label + (sortBy === 'name' ? ' A–Z' : ' ↑')}</option>
-            </optgroup>)}
-          </select>
         </div>
         <div className="event-grid">
           {rows.map(row => {
             const open = visible.includes(row.id)
             const draft = drafts[row.id] ?? toDraft(row.record)
             const totals = parseEvent(draft)
-            return <article className="event-card" key={row.id} aria-label={row.name}>
+            return <article className="event-card" id={'event-' + row.id} key={row.id} aria-label={row.name}>
               <header>
                 <div className="event-name sheet-cell">
                   <input aria-label="Event name" value={draft.name} placeholder="Event name" aria-invalid={!draft.name.trim()}
@@ -161,22 +138,25 @@ export default function Events() {
               </header>
               {totals.error && <p className="event-error" role="alert">{totals.error}</p>}
               <dl className="event-metrics">
+                <div><dt>Cans sold</dt><dd className="sheet-cell event-count">
+                  <input aria-label="Cans sold" inputMode="numeric" placeholder="—" value={draft.cans}
+                  onMouseDown={focusCell} onFocus={e => e.target.select()} onChange={e => update({ ...draft, cans: e.target.value })} />
+                </dd></div>
                 <div><dt>Income</dt><dd>{money(totals.revenue)}</dd></div>
                 <div><dt>Expenses</dt><dd>{money(totals.expenses)}</dd></div>
                 <div><dt>Net result</dt><dd className="event-result" data-loss={totals.result !== null && totals.result < 0}
                   data-profit={totals.result !== null && totals.result > 0}>{money(totals.result)}</dd></div>
               </dl>
               <div className="event-controls">
-                <button className="event-toggle" aria-expanded={open} aria-label={'Breakdown for ' + row.name}
+                <button className="event-toggle" aria-expanded={open} aria-controls={'details-' + row.id} aria-label={'Breakdown for ' + row.name}
                 onClick={() => setOpened(open ? visible.filter(id => id !== row.id) : [...visible, row.id])}>
-                <ChevronDown size={15} /> Breakdown
+                  <ChevronDown size={16} aria-hidden="true" />
+                  <span>Breakdown</span>
+                  <small>Income {draft.income.length}</small>
+                  <small>Expenses {draft.costs.length}</small>
               </button>
-              <label className="sheet-cell event-count">Cans sold
-                <input aria-label="Cans sold" inputMode="numeric" placeholder="—" value={draft.cans}
-                  onMouseDown={focusCell} onFocus={e => e.target.select()} onChange={e => update({ ...draft, cans: e.target.value })} />
-              </label>
               </div>
-              <div className="event-reveal" inert={!open}>
+              <div className="event-reveal" id={'details-' + row.id} inert={!open}>
                 <div><div className="event-detail">
                   <Breakdown title="Income" lines={draft.income} change={income => update({ ...draft, income })} />
                   <Breakdown title="Expenses" lines={draft.costs} change={costs => update({ ...draft, costs })} />
@@ -193,10 +173,9 @@ export default function Events() {
           setMonth('all')
           setYear(record.date.slice(0, 4))
           setQuery('')
-          setSort('recent')
           setOpened([record.id])
           setAdding(false)
-          document.getElementById('main-content')?.scrollTo(0, 0)
+          requestAnimationFrame(() => document.getElementById('event-' + record.id)?.scrollIntoView({ block: 'nearest' }))
         }} />}
     </PageFrame>
   )

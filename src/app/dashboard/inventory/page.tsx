@@ -8,6 +8,8 @@ import { eventHolds, stock } from '@/features/dashboard/sample'
 import { SheetCell } from '@/features/dashboard/sheet-cell'
 import { usePopoverPosition } from '@/features/dashboard/use-popover-position'
 import { ChevronDown, Minus, Plus } from 'lucide-react'
+import { ProductArt } from '@/features/dashboard/product-art'
+import { usePrices } from '@/features/dashboard/prices'
 import './inventory.css'
 import { Badge } from '@/features/dashboard/ui'
 
@@ -39,8 +41,8 @@ function Reserved({ name, total, held }: {
   </>
 }
 
-function Adjustment({ name, label, count, available, onHand, transfer, validate, adjust }: {
-  name: string, label: string, count: number, available: number, onHand: number, transfer: boolean,
+function Adjustment({ name, label, count, available, onHand, validate, adjust }: {
+  name: string, label: string, count: number, available: number, onHand: number,
   validate: (delta: number) => string | undefined, adjust: (delta: number) => void
 }) {
   const { id, trigger, panel, setOpen } = useStockPanel()
@@ -86,7 +88,6 @@ function Adjustment({ name, label, count, available, onHand, transfer, validate,
           <div><dt>On hand</dt><dd>{onHand} → {onHand + change}</dd></div>
           <div><dt>Available</dt><dd>{available} → {available + change}</dd></div>
         </dl>
-        {transfer && change > 0 && <small>Uses {change} empty {change === 1 ? 'can' : 'cans'}.</small>}
         {error && <small role="alert">{error}</small>}
         <footer>
           <button className="button" type="button" onClick={() => panel.current?.hidePopover()}>Cancel</button>
@@ -98,7 +99,7 @@ function Adjustment({ name, label, count, available, onHand, transfer, validate,
 }
 
 export default function Inventory() {
-  const [useEmpty, setUseEmpty] = useState(false)
+  const { products } = usePrices()
   const { orders, newSales, available: remaining, empty, uncounted, editStock } = useOrderPreview()
   const pending = [...newSales.map(sale => sale.order), ...orders].filter(order => !order.fulfilled && order.strawberry + order.ginger > 0)
   const workbook = useWorkbook()
@@ -124,13 +125,12 @@ export default function Inventory() {
 
   return (
     <PreviewList title="Inventory"
-      description={useEmpty
-        ? 'Each increase in finished stock uses one empty can. Decreases only correct stock.'
-        : 'Type a count or use − and +. Reserved cans stay set aside.'}
-      tab="All stock" actions={<label className="stock-transfer">
-        <input type="checkbox" checked={useEmpty} onChange={e => setUseEmpty(e.target.checked)} />
-        Use empty cans for increases
-      </label>}
+      tab="All stock"
+      leading={id => {
+        const group = balances.find(item => item.name === id)?.group
+        const image = group ? products.find(product => product.id === group)?.image : '/empty-cans.webp'
+        return <span className="stock-art" data-flavor={group}><ProductArt image={image} /></span>
+      }}
       columns={['Stock group', 'On hand', 'Reserved', 'Available', 'Status']}
       rows={rows}
       searchFields={id => balances.find(item => item.name === id)?.held.flatMap(hold =>
@@ -143,16 +143,13 @@ export default function Inventory() {
         }
         if (label !== 'On hand' && label !== 'Available') return
         const count = Number(value)
-        const transfer = useEmpty && balance.group !== null
         function validate(delta: number) {
           if (balance.available + delta < 0) return 'Cannot go below reserved stock.'
           if (balance.count + delta > 9999999) return 'Maximum 9,999,999 on hand.'
-          if (transfer && delta > empty) return 'Only ' + empty + ' empty cans left.'
         }
         function adjust(delta: number) {
           const error = validate(delta)
           if (error) return error
-          if (transfer && delta > 0) editStock('empty', -delta)
           editStock(balance.group ?? 'empty', delta)
         }
         return <div className="stock-control"><div className="stock-stepper">
@@ -163,10 +160,10 @@ export default function Inventory() {
             return adjust(Number(raw) - count)
           }} />
           <button tabIndex={-1} aria-label={'Increase ' + id + ' ' + label.toLowerCase()}
-            disabled={balance.count >= 9999999 || (transfer && !empty)} onClick={() => adjust(1)}><Plus size={14} /></button>
+            disabled={balance.count >= 9999999} onClick={() => adjust(1)}><Plus size={14} /></button>
         </div>
           <Adjustment name={id} label={label} count={count} available={balance.available} onHand={balance.count}
-            transfer={transfer} validate={validate} adjust={adjust} />
+            validate={validate} adjust={adjust} />
         </div>
       }}
       format={(label, value) => label === 'Status'

@@ -10,6 +10,7 @@ import { channels, components, rateAt, usePrices, type Product, type Rate } from
 import { useOrderPreview } from '@/features/dashboard/order-preview'
 import { pesos } from '@/features/dashboard/sample'
 import { cents } from '@/features/dashboard/amount'
+import { ProductArt } from '@/features/dashboard/product-art'
 import './pricing.css'
 
 const manilaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' })
@@ -24,11 +25,6 @@ function marginPerCan(rate: Pick<Rate, 'costs' | 'price' | 'size'>) {
   return { cost, margin: (rate.price - cost * rate.size) / rate.size }
 }
 
-function ProductArt({ image }: { image?: string }) {
-  return <div className="product-art" aria-hidden="true">
-    {image ? <span className="product-photo" style={{ backgroundImage: 'url(' + image + ')' }} /> : <div className="product-can" />}
-  </div>
-}
 
 function ImageEditor({ product, close }: { product: Product, close: () => void }) {
   const { setImage } = usePrices()
@@ -69,7 +65,7 @@ function ImageEditor({ product, close }: { product: Product, close: () => void }
       {preview && <button className="photo-reset" disabled={busy} onClick={() => {
         setPreview(undefined)
         setError('')
-      }}>Use default illustration</button>}
+      }}>Use placeholder</button>}
       <small>JPG, PNG or WebP up to 5 MB.</small>
       {error && <div role="alert">{error}</div>}
       <footer>
@@ -99,7 +95,7 @@ function ProductCard({ product, date, edit, history }: {
       <button className="photo-trigger" disabled={!ready} aria-label={'Change image for ' + name}
         aria-haspopup="dialog" onClick={() => setPhoto(true)}>
         <ProductArt image={product.image} />
-        <span><Camera size={14} /></span>
+        <span className="photo-action"><Camera size={14} /></span>
       </button>
       <div>
         <h2>{name}</h2>
@@ -369,7 +365,7 @@ export default function Products() {
   const [adding, setAdding] = useState(false)
   const [history, setHistory] = useState<Product>()
   return <PageFrame width="wide" className="dashboard-stack">
-    <PageHeading title="Products" description="Choose a price to update it.">
+    <PageHeading title="Products">
       <button className="button primary" disabled={!ready} onClick={() => setAdding(true)}>
         <Plus size={16} /> Add product
       </button>

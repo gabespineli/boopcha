@@ -1,4 +1,4 @@
-import { MessageSquarePlus, MessageSquareText, Plus } from 'lucide-react'
+import { MessageSquarePlus, MessageSquareText } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { type Order, useOrderPreview } from './order-preview'
 import { usePopoverPosition } from './use-popover-position'
@@ -23,8 +23,7 @@ export function OrderNote({ order }: { order: Order }) {
     <button className="note-trigger" data-filled={hasNote} type="button" aria-haspopup="dialog"
       ref={trigger} popoverTarget={id} aria-label={(hasNote ? 'Show' : 'Add') + ' note for order #' + order.id}
       title={order.note.trim() || 'Add note'}>
-      {hasNote ? <MessageSquareText className="phone-note" size={18} /> : <MessageSquarePlus className="phone-note" size={18} />}
-      {hasNote ? <span>{order.note}</span> : <Plus size={14} aria-hidden="true" />}
+      {hasNote ? <MessageSquareText size={18} /> : <MessageSquarePlus size={18} />}
     </button>
     <div ref={panel} id={id} popover="auto" role="dialog" aria-label={'Order note #' + order.id}
       className="order-panel note-panel" onClick={event => event.stopPropagation()}

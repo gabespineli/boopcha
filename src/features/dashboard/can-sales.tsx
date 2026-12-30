@@ -7,7 +7,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useRowWindow } from './row-window'
 import { DisclosureBody } from './disclosure-body'
 import { searchRows } from './search'
-import { ChevronRight, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { OrderFilters } from './order-filters'
+import { ChevronRight, Plus, X } from 'lucide-react'
 import { PageFrame } from './page-frame'
 import { DetailDialog, ListViews, PageHeading, SearchField, useListReady } from './ui'
 import { TableHeader, type TableSort } from './table-header'
@@ -21,11 +22,11 @@ import { pesos } from './sample'
 const columns = [
   { label: 'Customer', sortBy: 'customer', className: 'sale-customer' },
   { label: 'Date', sortBy: 'date', className: 'sale-date' },
-  { label: 'Notes', sortBy: 'note', className: 'sale-notes' },
   { label: 'Payment', sortBy: 'paid', className: 'sale-paid' },
   { label: 'Fulfillment', sortBy: 'fulfilled', className: 'sale-state' },
   { label: 'Order', sortBy: 'quantity', className: 'sale-qty' },
   { label: 'Cost', sortBy: 'cost', className: 'sale-cost' },
+  { label: 'Notes', sortBy: 'note', className: 'sale-notes' },
 ] as const
 type Key = typeof columns[number]['sortBy']
 const monthLabel = new Intl.DateTimeFormat('en-PH', {
@@ -35,9 +36,8 @@ const dateLabel = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric',
 })
 
-export function CanSales({ title, description, actions, tabs, tab, onTab, controls, matchesPeriod, periodChanged, periodKey, saleDate }: {
+export function CanSales({ title, actions, tabs, tab, onTab, controls, matchesPeriod, periodChanged, periodKey, saleDate }: {
   title: string
-  description: string
   actions?: ReactNode
   tabs: string[]
   tab: string
@@ -59,7 +59,6 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
   const [closed, setClosed] = useState<string[]>([])
   const ready = useListReady()
   const [query, setQuery] = useState('')
-  const [optionsOpen, setOptionsOpen] = useState(false)
   const [filter, setFilter] = useState('All statuses')
   const [sort, setSort] = useState<TableSort<Key> | null>(null)
   const [id, setId] = useState<number | null>(null)
@@ -102,7 +101,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
   )
   return (
     <PageFrame width="wide" className="dashboard-stack">
-      <PageHeading title={title} description={description}>{actions}
+      <PageHeading title={title}>{actions}
         <button type="button" className="button primary" disabled={!ready} onClick={() => {
           focusNew.current = true
           setClosed([])
@@ -119,23 +118,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
           <select disabled={!ready} aria-label="Order status" value={filter} onChange={e => { setFilter(e.target.value); setClosed([]) }}>
             {['All statuses', 'Unpaid', 'Paid', 'Unfulfilled', 'Fulfilled'].map(value => <option key={value}>{value}</option>)}
           </select>
-          <button className="sales-options-button" aria-expanded={optionsOpen} aria-controls="sales-options"
-            aria-label="Display options" data-active={periodChanged || !!sort} onClick={() => setOptionsOpen(!optionsOpen)}>
-            <SlidersHorizontal size={17} />
-          </button>
-          <div id="sales-options" data-open={optionsOpen} onChange={() => { setClosed([]) }}>
-            {controls}
-            <select className="mobile-sort" aria-label="Sort orders" value={sort ? sort.column + ':' + sort.direction : ''}
-              onChange={event => {
-                const [key, direction] = event.target.value.split(':')
-                const column = columns.find(c => c.sortBy === key)
-                setSort(column ? { column: column.sortBy, direction: direction === 'ascending' ? 'ascending' : 'descending' } : null)
-              }}>
-              <option value="">Default sort</option>
-              {columns.map(c => <option key={c.sortBy} value={c.sortBy + ':ascending'}>{c.label} ↑</option>)}
-              {columns.map(c => <option key={c.sortBy} value={c.sortBy + ':descending'}>{c.label} ↓</option>)}
-            </select>
-          </div>
+          <OrderFilters active={periodChanged} onChange={() => setClosed([])}>{controls}</OrderFilters>
         </div>
         {months.length ? (
           <div className="table-scroll">
@@ -149,7 +132,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                 const total = items.reduce((sum, row) => sum + row.cost, 0)
                 return <DisclosureBody key={key} label={label} open={open} header={adding ? null :
                   <tr className="month-group">
-                    <th scope="rowgroup" colSpan={columns.length - 2}>
+                    <th scope="rowgroup" colSpan={columns.length - 3}>
                       <button type="button" aria-expanded={open} onClick={() => {
                         setClosed(open ? [...closed, key] : closed.filter(k => k !== key))
                       }}>
@@ -159,6 +142,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                     </th>
                     <td className="sale-qty">{quantity} {quantity === 1 ? 'can' : 'cans'}</td>
                     <td className="sale-cost">{pesos(total)}</td>
+                    <td className="month-note-space" aria-hidden="true" />
                   </tr>
                 }>
                   {shown.map(order => {
@@ -195,7 +179,6 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                         </td>
                         <td className="sale-date">{order.date === combinedPeriod || order.date.length === 7 ? when(order.date) : <DatePicker sheet required label={'Date #' + order.id}
                           value={order.date} onChange={date => editOrder(order.id, { date, month: date.slice(0, 7) })} />}</td>
-                        <td className="sale-notes"><OrderNote order={order} /></td>
                         <td className="sale-paid">{status('paid')}</td>
                         <td className="sale-state">{status('fulfilled')}</td>
                         <td className="sale-qty"><OrderQuantity order={order} /></td>
@@ -207,6 +190,7 @@ export function CanSales({ title, description, actions, tabs, tab, onTab, contro
                             if (cost === null) return 'Enter a valid peso amount.'
                             editOrder(order.id, { cost })
                           }} /></td>
+                        <td className="sale-notes"><OrderNote order={order} /></td>
                       </tr>
                     )
                   })}

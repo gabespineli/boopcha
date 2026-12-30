@@ -111,8 +111,6 @@ export default function Sales() {
 
   const common = {
     title: 'Orders',
-    description: tab === tabs[2] ? 'Regular sales less recorded expenses. Events stay separate.'
-      : 'Select a cell to edit it. Use Tab or the arrow keys to move between cells.',
     tab, tabs, onTab: (value: string) => setFilter('tab', value),
     actions: tab === tabs[2] ? null : <>
       {tab !== tabs[0] && <button className="button primary" disabled={!ready} onClick={addExpense}>
@@ -203,7 +201,7 @@ export default function Sales() {
         <p className="ledger-warning">Totals include known amounts only. Net results are provisional where amounts are missing.</p>}
       {tab === tabs[0] ? <CanSales saleDate={saleDate} periodKey={year + month} key={revision} {...common}
         matchesPeriod={matchesPeriod} periodChanged={month !== 'all' || year !== currentYear} /> :
-        <PreviewList incremental key={tab + year + month + revision} {...common} {...view}
+        <PreviewList periodChanged={year !== currentYear || (tab === tabs[1] && month !== 'all')} incremental key={tab + year + month + revision} {...common} {...view}
           format={(label, value) => typeof value === 'number' && !['Cans', 'Entries', 'Qty'].includes(label) ? pesos(value) : value} />}
       {editor && <BatchEditor kind={editor} matchesPeriod={matchesPeriod} close={() => setEditor(null)} save={save} />}
     </div>

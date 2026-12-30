@@ -38,7 +38,7 @@ export function Overview() {
 
   return (
     <>
-      <PageHeading title="Overview" description="Boopcha">
+      <PageHeading title="Overview">
         <Link className="mobile-account" href={settingsHref('account', '/dashboard')} aria-label="Manage account">
           <CircleUserRound size={22} aria-hidden="true" />
         </Link>

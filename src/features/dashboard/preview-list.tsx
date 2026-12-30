@@ -1,5 +1,6 @@
 'use client'
 
+import { OrderFilters } from './order-filters'
 import { ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { PageFrame } from './page-frame'
@@ -21,9 +22,8 @@ function columnClass(label: string) {
     ? 'secondary-column' : undefined
 }
 
-export function PreviewList({ title, description, actions, tabs, tab, onTab, columns, rows, format, controls, chart, searchFields, rowLabel = String, groupLabel, extraDetails, cell, tableClass, incremental }: {
+export function PreviewList({ title, actions, tabs, tab, onTab, columns, rows, format, periodChanged, controls, chart, searchFields, rowLabel = String, groupLabel, extraDetails, leading, cell, tableClass, incremental }: {
   title: string
-  description: string
   actions?: ReactNode
   tabs?: string[]
   tab: string
@@ -31,6 +31,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
   columns: string[]
   rows: Row[]
   format: (label: string, value: Value) => ReactNode
+  periodChanged?: boolean
   controls?: ReactNode
   chart?: ReactNode
   searchFields?: (id: string) => string[]
@@ -38,6 +39,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
   groupLabel?: (id: string) => string
   tableClass?: string
   incremental?: boolean
+  leading?: (id: string) => ReactNode
   cell?: (id: string, label: string, value: Value) => ReactNode
   extraDetails?: (id: string) => ReactNode
 }) {
@@ -79,13 +81,13 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
   const { sections, loader } = useRowWindow([...groups], collapsed, JSON.stringify([query, sort]), !!incremental)
   return (
     <PageFrame width="wide" className="dashboard-stack">
-      <PageHeading title={title} description={description}>{actions}</PageHeading>
+      <PageHeading title={title}>{actions}</PageHeading>
       <section inert={!ready} className="list-surface" aria-label={title}>
         {tabs && onTab && <ListViews label={title + ' views'} options={tabs.map(label => ({ id: label, label }))}
           value={tab} onChange={onTab} />}
-        <div className="table-toolbar">
+        <div className={controls ? 'table-toolbar sales-tools' : 'table-toolbar'}>
           <SearchField label={groupLabel ? 'Search expenses' : 'Search ' + tab.toLowerCase()} value={query} count={count} onChange={value => { setQuery(value); setCollapsed([]) }} />
-          {controls}
+          {controls && <OrderFilters active={!!periodChanged}>{controls}</OrderFilters>}
         </div>
         {chart}
         {groups.size ? (
@@ -113,7 +115,7 @@ export function PreviewList({ title, description, actions, tabs, tab, onTab, col
                       return (
                         <tr className="record-row" key={id}>
                           <td>{cell?.(id, columns[0], rowLabel(id)) ?? <button type="button" className="row-link detail-link"  aria-haspopup="dialog"
-                            onClick={() => setDetail(row)}>{rowLabel(id)}</button>}
+                            onClick={() => setDetail(row)}>{leading?.(id)}{rowLabel(id)}</button>}
 
                             {statusIndex >= 0 && <div className="mobile-status">{format('Status', row[statusIndex])}</div>}
                           </td>

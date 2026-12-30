@@ -13,11 +13,9 @@ export function useListReady() {
 
 export function PageHeading({
   title,
-  description,
   children,
 }: {
   title: string
-  description?: string
   children?: ReactNode
 }) {
   return (
@@ -25,7 +23,6 @@ export function PageHeading({
       heading={
         <>
           <h1>{title}</h1>
-          {description && <p>{description}</p>}
         </>
       }
       actions={children}

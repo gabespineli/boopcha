@@ -13,27 +13,54 @@
 .event-card header, .event-controls, .event-sum { justify-content: space-between; }
 .event-name { flex: 1; font-size: 17px; font-weight: 650; }
 .event-name input { letter-spacing: -.025em; text-overflow: ellipsis; }
-.event-card .event-count, .event-period .date-field {
+.event-period .date-field {
   display: flex; align-items: center; gap: 4px; color: var(--muted-ink); font-size: 12px;
 }
-.event-period .date-field { white-space: nowrap; }
+.event-period { padding: 5px 8px; background: #fff9f6; border: 1px solid var(--line); border-radius: 10px; }
+.event-period .date-field { white-space: nowrap; min-width: 0; color: var(--ink); font-weight: 550; }
+.event-period .date-field + .date-field { border-left: 1px solid var(--line); padding-left: 8px; }
+.event-period label { color: #922840; font-size: 11px; font-weight: 650; }
+.event-period .date-entry:focus-within { outline: 2px solid var(--accent); border-radius: 5px; }
+.event-period .date-entry.sheet-cell :is(input,button):focus { outline: none; }
+.event-period .date-entry.sheet-cell .date-trigger { color: #922840; }
 .event-period .date-entry { width: 120px; }
-.event-card .event-count input { width: 82px; text-align: right; color: var(--ink); }
+.event-card .event-count input { width: 100%; text-align: right; color: var(--ink); font: inherit; padding: 0; min-height: 0; border: none; background: transparent; }
 .event-metrics dt { font-size: 12px; color: var(--muted-ink); }
 .event-card .sheet-cell input { field-sizing: fixed; }
 .event-card .sheet-cell input[aria-invalid=true]:not(:focus) { border-color: #e4a6a6; }
 .event-error { color: #a0222c; font-size: 12px; padding: 6px; }
 .event-metrics {
-  display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px;
+  display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; text-align: right;
   padding: 12px 14px; background: #fff6f1; margin-top: 16px; border-radius: 10px;
 }
 .event-metrics dd { font-size: 18px; font-weight: 660; letter-spacing: -.025em; }
-.event-metrics div:last-child { text-align: right; }
+.event-metrics > div { min-width: 0; }
+.event-metrics > div + div { border-left: 1px solid var(--line); padding-left: 8px; }
+.event-metrics dd { margin: 3px 0 0; line-height: 1.3; }
+@container (max-width: 475px) {
+  .event-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .event-metrics > div:nth-child(3) { border: none; padding: 0; }
+}
 .event-result[data-profit=true] { color: #196b47; }
 .event-result[data-loss=true] { color: #ab2536; }
-.event-toggle { padding-block: 14px; color: #a52b49; font-weight: 600; font-size: 13px; gap: 6px; }
-
-.event-toggle[aria-expanded=false] svg { transform: rotate(-90deg); }
+.event-card .event-count input:is(:hover, :focus) {
+  background: white; box-shadow: 0 0 0 1px #e6aca2; border-radius: 5px; cursor: text;
+}
+.event-controls { padding-block: 6px; }
+.event-toggle {
+  min-height: 42px; padding: 5px 10px; border-radius: 10px; gap: 8px;
+  color: #982140; font-weight: 600; font-size: 13px; border: 1px solid var(--line);
+}
+.event-toggle svg { transform: rotate(-90deg); stroke-width: 2.5; }
+.event-toggle small { font-size: 12px; color: var(--muted-ink); font-weight: 500; }
+.event-toggle small:first-of-type { padding-left: 10px; border-left: 1px solid var(--line); }
+.event-toggle[aria-expanded=true] { background: #fff6f1; }
+.event-toggle[aria-expanded=true] svg { transform: rotate(0); }
+.event-toggle:is(:hover,:focus-visible) { background: #ffe9e1; border-color: #e6aca2; }
+@container (max-width: 330px) {
+  .event-toggle { padding-inline: 6px; gap: 5px; flex-wrap: wrap; }
+  .event-toggle small { font-size: 11px; }
+}
 .event-reveal { display: grid; grid-template-rows: 1fr; }
 .event-reveal[inert] { grid-template-rows: 0fr; opacity: 0; }
 .event-reveal > div { overflow: hidden; }
@@ -53,7 +80,7 @@
   .event-period { gap: 4px; }
   .event-period .date-field { flex: 1; flex-direction: column; align-items: stretch; padding-inline: 4px; }
   .event-period .date-entry { width: 100%; }
-  .event-card .sheet-cell input { min-height: 35px; background: #fff9f6; }
+  .event-card .sheet-cell:not(.event-count) input { min-height: 35px; background: #fff9f6; }
   .event-period { margin-top: 4px; }
   .event-detail section + section { border-top: 1px solid var(--line); padding-top: 14px; }
 }
@@ -63,7 +90,6 @@
   .event-toggle svg { transition: transform .2s ease; }
 }
 @container (min-width: 640px) {
-  .event-metrics div:nth-child(2) { text-align: center; }
   .event-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
   .event-detail section:first-child { padding-right: 2cqi; }
   .event-detail section + section { padding-left: 2cqi; border-left: 1px solid var(--line); }
@@ -74,7 +100,7 @@
   .event-name { font-size: 16px; }
 }
 @container (max-width: 650px) {
-  .list-surface .table-toolbar.event-tools { display: grid; grid-template-columns: minmax(0, 1fr) 86px minmax(0, 1fr); gap: 5px; border: none; padding: 0; }
+  .list-surface .table-toolbar.event-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; border: none; padding: 0; }
   .list-surface .event-tools .table-search { grid-column: 1 / -1; }
   .list-surface .event-tools :is(.table-search, select) { min-width: 0; border: 1px solid var(--line); border-radius: 9px; }
   .list-surface .event-tools select { font-size: 12px; padding-left: 6px; }
