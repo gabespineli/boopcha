@@ -43,6 +43,11 @@
   .stock-stepper button { min-height: 38px; }
 }
 .stock-sheet td:nth-child(3) input { border: 1px solid var(--line); text-align: center; min-height: 36px; border-radius: 8px; }
+.stock-batch { margin-block: 14px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.stock-batch header { display: grid; gap: 3px; overflow-wrap: anywhere; background: #fff7f3; padding: 12px; }
+.stock-batch time { font-size: 12px; color: var(--muted-ink); }
+.stock-batch .stock-log { margin-inline: 12px; }
+.stock-log:last-child { border: none; }
 .stock-log { display:grid; grid-template-columns: 1fr auto; gap: 5px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .stock-log > :nth-child(even) { text-align:right; }
 .stock-log :is(time,span) { color:var(--muted-ink); font-size:12px; }

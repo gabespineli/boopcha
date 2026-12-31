@@ -45,6 +45,7 @@ function Reserved({ name, total, held }: {
 function StockHistory() {
   const [open, setOpen] = useState(false)
   const { stockHistory } = useOrderPreview()
+  const batches = Object.groupBy(stockHistory, entry => entry.batchId ?? entry.date)
   return <>
     <button className="button" onClick={() => setOpen(true)}><History size={16} /> History</button>
     {open && <HistoryDrawer title="Inventory history" icon={<History size={22} />}
@@ -52,16 +53,26 @@ function StockHistory() {
       <div className="history-controls"><span>Saved changes · Philippine time</span></div>
       <div className="history-scroll">
         {!stockHistory.length && <p>No saved stock changes yet.</p>}
-        {stockHistory.map(({ group, method, before, after, date }, index) => {
-          const delta = after - (before ?? 0)
-          return <div className="stock-log" key={index}>
-            <strong>{stock.find(item => (item.group ?? 'empty') === group)?.name}</strong>
-            <strong>{before ?? '—'} → {after}</strong>
-            <span>{method === 'Filled' ? 'Filling adjustment' : method} {before !== null && (delta > 0 ? '+' : '') + delta}</span>
-            <time dateTime={date}>{new Date(date).toLocaleString('en-PH', {
-              timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short',
-            })}</time>
-          </div>
+        {Object.entries(batches).map(([id, items]) => {
+          if (!items?.length) return null
+          const { date, savedBy } = items[0]
+          return <section className="stock-batch" key={id}>
+            <header>
+              <strong>{savedBy ?? 'Account unavailable'}</strong>
+              <time dateTime={date}>{new Date(date).toLocaleString('en-PH', {
+                timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short',
+              })}</time>
+            </header>
+            {items.map(({ group, method, before, after }, index) => {
+              const delta = before === null ? null : after - before
+              return <div className="stock-log" key={index}>
+                <strong>{stock.find(item => (item.group ?? 'empty') === group)?.name}</strong>
+                <strong>{delta === null ? 'Set to ' + after : (delta > 0 ? '+' : '') + delta}</strong>
+                <span>{method === 'Filled' ? 'Filling adjustment' : method}</span>
+                <span>{before ?? '—'} → {after}</span>
+              </div>
+            })}
+          </section>
         })}
       </div>
     </HistoryDrawer>}

@@ -22,6 +22,8 @@ export type Batch = { kind: 'sale', entries: Omit<Order, 'id'>[] }
 type NewSale = { order: Order, manual: boolean, needsPrice: boolean }
 
 export type StockChange = {
+  batchId?: string
+  savedBy?: string
   group: StockKey
   method: 'Set' | 'Adjusted' | 'Filled'
   before: number | null
@@ -103,12 +105,33 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  function saveLedger(next: typeof draft) {
+    const history = saved.stockHistory ?? []
+    const pending = (next.stockHistory ?? []).slice(0, (next.stockHistory?.length ?? 0) - history.length)
+    if (pending.length) {
+      const batchId = crypto.randomUUID()
+      const date = new Date().toISOString()
+      const totals = new Map<StockKey, StockChange>()
+      for (const entry of pending.reverse()) {
+        const first = totals.get(entry.group)
+        totals.set(entry.group, {
+          ...entry, batchId, date, savedBy: source?.email ?? 'Local preview',
+          before: first ? first.before : entry.before,
+          method: entry.method === 'Filled' && first ? first.method : entry.method,
+        })
+      }
+      const changed = [...totals.values()].filter(entry => entry.before !== entry.after)
+      next = { ...next, stockHistory: [...changed, ...history] }
+    }
+    setSaved(next)
+    setDraft(next)
+  }
+
   function addBatch(batch: Batch) {
     const next = { ...draft }
     const firstId = orders.reduce((max, order) => Math.max(max, order.id), 0) + 1
     next.orders = [...batch.entries.map((row, i) => ({ ...row, id: firstId + i })), ...orders]
-    setSaved(next)
-    setDraft(next)
+    saveLedger(next)
   }
   function insertExpenses(rows: Expense[], replace?: number) {
     setDraft(current => {
@@ -130,8 +153,7 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
     events.commit()
     const next = { ...draft, orders: combined, expenses: expenses.map(row =>
       row.needsPrice ? { ...row, needsPrice: false, placeholder: true } : row) }
-    setSaved(next)
-    setDraft(next)
+    saveLedger(next)
     setNewSales([])
     editing(false)
   }

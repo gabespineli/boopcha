@@ -22,6 +22,21 @@ export async function PUT(request: Request) {
       !Array.isArray(body.payload.ledger.orders) || !Array.isArray(body.payload.ledger.expenses) ||
       !Array.isArray(body.payload.events) || !Array.isArray(body.payload.products) ||
       !Array.isArray(body.payload.rates)) return new Response(null, { status: 400 })
+  // Keep previous attribution intact and stamp new inventory batches from the active session.
+  const history = body.payload.ledger.stockHistory
+  if (history !== undefined) {
+    if (!Array.isArray(history)) return new Response(null, { status: 400 })
+    const previous = await session.db.from('dashboard_revisions')
+      .select('history:payload->ledger->stockHistory').eq('revision', body.revision).single()
+    if (previous.error) return new Response(null, { status: 503 })
+    const prior = previous.data.history ?? []
+    if (!Array.isArray(prior) || history.length < prior.length) return new Response(null, { status: 409 })
+    const added = history.slice(0, history.length - prior.length)
+    body.payload.ledger.stockHistory = [
+      ...added.map(entry => ({ ...entry, savedBy: session.user.email })),
+      ...prior,
+    ]
+  }
   const { error } = await session.db.from('dashboard_revisions')
     .insert({ revision: body.revision + 1, payload: body.payload as NonNullable<Json> })
   if (error) return new Response(null, {
