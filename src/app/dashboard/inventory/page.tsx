@@ -7,10 +7,11 @@ import { useWorkbook } from '@/features/dashboard/workbook'
 import { eventHolds, stock } from '@/features/dashboard/sample'
 import { SheetCell } from '@/features/dashboard/sheet-cell'
 import { usePopoverPosition } from '@/features/dashboard/use-popover-position'
-import { ChevronDown, Minus, Plus } from 'lucide-react'
+import { ChevronDown, History, Minus, Plus } from 'lucide-react'
 import { ProductArt } from '@/features/dashboard/product-art'
 import { usePrices } from '@/features/dashboard/prices'
 import './inventory.css'
+import { HistoryDrawer } from '@/features/dashboard/history-drawer'
 import { Badge } from '@/features/dashboard/ui'
 
 function useStockPanel() {
@@ -41,66 +42,35 @@ function Reserved({ name, total, held }: {
   </>
 }
 
-function Adjustment({ name, label, count, available, onHand, validate, adjust }: {
-  name: string, label: string, count: number, available: number, onHand: number,
-  validate: (delta: number) => string | undefined, adjust: (delta: number) => void
-}) {
-  const { id, trigger, panel, setOpen } = useStockPanel()
-  const [relative, setRelative] = useState(true)
-  const [raw, setRaw] = useState('')
-  const delta = Number(raw) - (relative ? 0 : count)
-  const error = !raw ? undefined : !(relative ? /^[+-]?\d+$/ : /^\d+$/).test(raw)
-    ? 'Enter a whole count.' : validate(delta)
-  const change = !raw || error ? 0 : delta
-
+function StockHistory() {
+  const [open, setOpen] = useState(false)
+  const { stockHistory } = useOrderPreview()
   return <>
-    <button ref={trigger} type="button" popoverTarget={id} aria-haspopup="dialog"
-      title="Adjust by or set to" aria-label={'Adjust ' + name + ' ' + label.toLowerCase()}>
-      <ChevronDown size={14} />
-    </button>
-    <div ref={panel} id={id} popover="auto" role="dialog" aria-label={label + ' adjustment for ' + name}
-      className="stock-panel" onBeforeToggle={event => {
-        setOpen(event.newState === 'open')
-        setRelative(true)
-        setRaw('')
-      }} onToggle={event => {
-        if (event.newState === 'open') panel.current?.querySelector('input')?.focus({ preventScroll: true })
-      }}>
-      <strong>{name} · {label.toLowerCase()}</strong>
-      <form onSubmit={event => {
-        event.preventDefault()
-        if (!change) return
-        adjust(change)
-        panel.current?.hidePopover()
-        trigger.current?.focus({ preventScroll: true })
-      }}>
-        <div className="adjust-fields">
-          <select aria-label="Adjustment type" value={relative ? 'by' : 'to'} onChange={event => {
-            setRelative(event.target.value === 'by')
-            setRaw('')
-          }}>
-            <option value="by">Adjust by</option><option value="to">Set to</option>
-          </select>
-          <input aria-label="Quantity" inputMode={relative ? 'text' : 'numeric'} value={raw}
-            placeholder={relative ? '+12 or −3' : String(count)} onChange={event => setRaw(event.target.value.replace('−', '-'))} />
-        </div>
-        <dl>
-          <div><dt>On hand</dt><dd>{onHand} → {onHand + change}</dd></div>
-          <div><dt>Available</dt><dd>{available} → {available + change}</dd></div>
-        </dl>
-        {error && <small role="alert">{error}</small>}
-        <footer>
-          <button className="button" type="button" onClick={() => panel.current?.hidePopover()}>Cancel</button>
-          <button className="button primary" disabled={!change}>Done</button>
-        </footer>
-      </form>
-    </div>
+    <button className="button" onClick={() => setOpen(true)}><History size={16} /> History</button>
+    {open && <HistoryDrawer title="Inventory history" icon={<History size={22} />}
+      closeLabel="Close inventory history" close={() => setOpen(false)}>
+      <div className="history-controls"><span>Saved changes · Philippine time</span></div>
+      <div className="history-scroll">
+        {!stockHistory.length && <p>No saved stock changes yet.</p>}
+        {stockHistory.map(({ group, method, before, after, date }, index) => {
+          const delta = after - (before ?? 0)
+          return <div className="stock-log" key={index}>
+            <strong>{stock.find(item => (item.group ?? 'empty') === group)?.name}</strong>
+            <strong>{before ?? '—'} → {after}</strong>
+            <span>{method === 'Filled' ? 'Filling adjustment' : method} {before !== null && (delta > 0 ? '+' : '') + delta}</span>
+            <time dateTime={date}>{new Date(date).toLocaleString('en-PH', {
+              timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short',
+            })}</time>
+          </div>
+        })}
+      </div>
+    </HistoryDrawer>}
   </>
 }
 
 export default function Inventory() {
   const { products } = usePrices()
-  const { orders, newSales, available: remaining, empty, uncounted, editStock } = useOrderPreview()
+  const { orders, newSales, available: remaining, empty, uncounted, editStock, stockDelta } = useOrderPreview()
   const pending = [...newSales.map(sale => sale.order), ...orders].filter(order => !order.fulfilled && order.strawberry + order.ginger > 0)
   const workbook = useWorkbook()
   const reservations = [
@@ -121,17 +91,17 @@ export default function Inventory() {
     const status = unknown ? 'Count needed' : available > threshold ? 'In stock' : group ? 'Prepare more' : 'Restock cans'
     return { name, group, count: onHand, held, reserved, available, status, unknown }
   })
-  const rows = balances.map(s => [s.name, s.count, s.reserved, s.available, s.status])
+  const rows = balances.map(s => [s.name, stockDelta[s.group ?? 'empty'], s.unknown ? '—' : s.count, s.reserved, s.unknown ? '—' : s.available, s.status])
 
   return (
-    <PreviewList title="Inventory"
+    <PreviewList title="Inventory" actions={<StockHistory />}
       tab="All stock"
       leading={id => {
         const group = balances.find(item => item.name === id)?.group
         const image = group ? products.find(product => product.id === group)?.image : '/empty-cans.webp'
         return <span className="stock-art" data-flavor={group}><ProductArt image={image} /></span>
       }}
-      columns={['Stock group', 'On hand', 'Reserved', 'Available', 'Status']}
+      columns={['Stock group', 'Adjust by', 'On hand', 'Reserved', 'Available', 'Status']}
       rows={rows}
       searchFields={id => balances.find(item => item.name === id)?.held.flatMap(hold =>
         [hold.source, hold.customer, hold.type]) ?? []}
@@ -141,29 +111,32 @@ export default function Inventory() {
         if (label === 'Reserved' && balance.reserved) {
           return <Reserved name={id} total={balance.reserved} held={balance.held} />
         }
-        if (label !== 'On hand' && label !== 'Available') return
-        const count = Number(value)
-        function validate(delta: number) {
+        if (label === 'Available') return <strong aria-label={'Available ' + id}>{value}</strong>
+        if (label !== 'On hand' && label !== 'Adjust by') return
+        const key = balance.group ?? 'empty'
+        const offset = stockDelta[key]
+        function apply(delta: number) {
           if (balance.available + delta < 0) return 'Cannot go below reserved stock.'
           if (balance.count + delta > 9999999) return 'Maximum 9,999,999 on hand.'
+          return editStock(key, balance.count, delta, label === 'On hand' ? 'Set' : 'Adjusted')
         }
-        function adjust(delta: number) {
-          const error = validate(delta)
-          if (error) return error
-          editStock(balance.group ?? 'empty', delta)
-        }
-        return <div className="stock-control"><div className="stock-stepper">
-          <button tabIndex={-1} aria-label={'Decrease ' + id + ' ' + label.toLowerCase()}
-            disabled={balance.available <= 0} onClick={() => adjust(-1)}><Minus size={14} /></button>
-          <SheetCell label={label + ' ' + id} mode="numeric" placeholder="—" value={balance.unknown ? '' : String(value)} commit={raw => {
+        if (label === 'On hand') return <SheetCell label={label + ' ' + id} mode="numeric"
+          placeholder="—" value={balance.unknown ? '' : String(value)} commit={raw => {
             if (!/^\d{1,7}$/.test(raw)) return 'Enter a whole count.'
-            return adjust(Number(raw) - count)
+            return apply(Number(raw) - balance.count)
           }} />
-          <button tabIndex={-1} aria-label={'Increase ' + id + ' ' + label.toLowerCase()}
-            disabled={balance.count >= 9999999} onClick={() => adjust(1)}><Plus size={14} /></button>
-        </div>
-          <Adjustment name={id} label={label} count={count} available={balance.available} onHand={balance.count}
-            validate={validate} adjust={adjust} />
+        if (balance.unknown) return <small>Set on hand first</small>
+        return <div className="stock-stepper">
+          <button tabIndex={-1} aria-label={'Decrease ' + id} disabled={balance.available <= 0}
+            onClick={() => apply(-1)}><Minus size={14} /></button>
+          <SheetCell label={label + ' ' + id} value={String(offset)} display={offset > 0 ? '+' + offset : String(offset)}
+            hint={'Change from ' + (balance.count - offset) + ' on hand'} commit={raw => {
+              if (!/^[+-]?\d{1,7}$/.test(raw)) return 'Enter a signed whole number.'
+              return apply(Number(raw) - offset)
+            }} />
+          <button tabIndex={-1} aria-label={'Increase ' + id}
+            disabled={balance.count >= 9999999 || (key !== 'empty' && offset >= 0 && empty <= 0)}
+            onClick={() => apply(1)}><Plus size={14} /></button>
         </div>
       }}
       format={(label, value) => label === 'Status'

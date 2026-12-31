@@ -1,9 +1,10 @@
 'use client'
 
+import { HistoryDrawer } from '@/features/dashboard/history-drawer'
 import { DatePicker } from '@/features/dashboard/date-picker'
 
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { Camera, ChevronRight, History, Pencil, Plus, X } from 'lucide-react'
+import { Camera, ChevronRight, History, Pencil, Plus } from 'lucide-react'
 import { PageFrame } from '@/features/dashboard/page-frame'
 import { StorePricing } from '@/features/dashboard/store-pricing'
 import { Breakdown as CostBreakdown, modelCost } from './cost-model'
@@ -316,38 +317,14 @@ function Breakdown({ rate, end, expanded }: { rate: Rate, end?: string, expanded
 }
 
 function PriceHistory({ product, close }: { product: Product, close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const { rates } = usePrices()
   const [filter, setFilter] = useState('')
   const periods = rates.filter(r => r.productId === product.id && r.channel !== 'Custom order' && (!filter || r.channel === filter))
     .sort((a, b) => b.start.localeCompare(a.start))
   const nextStart = new Map<string, string>()
 
-  useLayoutEffect(() => {
-    const node = dialog.current!
-    node.showModal()
-    return () => node.close()
-  }, [])
-
-  async function dismiss() {
-    const node = dialog.current
-    if (!node || node.dataset.closing) return
-    node.dataset.closing = 'true'
-    // Keep focus inside the dialog until the slide finishes. Reduced motion closes immediately.
-    await Promise.allSettled(node.getAnimations().map(animation => animation.finished))
-    close()
-  }
-
-  return <dialog ref={dialog} className="history-drawer" data-flavor={product.id}
-    aria-labelledby="history-title" onCancel={event => { event.preventDefault(); dismiss() }}
-    onClick={event => {
-      if (event.target === event.currentTarget && event.clientX < event.currentTarget.getBoundingClientRect().left) dismiss()
-    }}>
-    <header>
-      <ProductArt image={product.image} />
-      <h2 id="history-title"><span>Price history</span> {product.name}</h2>
-      <button type="button" aria-label="Close price history" onClick={dismiss}><X size={19} /></button>
-    </header>
+  return <HistoryDrawer close={close} closeLabel="Close price history" flavor={product.id}
+    icon={<ProductArt image={product.image} />} title={<><span>Price history</span> {product.name}</>}>
     <div className="history-controls rate-controls">
       <select aria-label="Sale type" value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">All sale types</option>{channels.map(c => <option key={c}>{c}</option>)}
@@ -362,7 +339,7 @@ function PriceHistory({ product, close }: { product: Product, close: () => void 
         return <Breakdown key={rate.channel + rate.start} rate={rate} end={end} expanded={i === 0} />
       })}
     </div>
-  </dialog>
+  </HistoryDrawer>
 }
 
 export default function Products() {

@@ -21,6 +21,14 @@ export type Batch = { kind: 'sale', entries: Omit<Order, 'id'>[] }
 
 type NewSale = { order: Order, manual: boolean, needsPrice: boolean }
 
+export type StockChange = {
+  group: StockKey
+  method: 'Set' | 'Adjusted' | 'Filled'
+  before: number | null
+  after: number
+  date: string
+}
+
 type OrderPreview = {
   newSales: NewSale[]
   insertExpenses: (rows: Expense[], replace?: number) => void
@@ -32,7 +40,9 @@ type OrderPreview = {
   dirty: boolean
   editOrder: (id: number, patch: Partial<Omit<Order, 'id'>>) => void
   editExpense: (index: number, patch: Partial<Expense>) => void
-  editStock: (group: StockKey, delta: number) => void
+  stockHistory: StockChange[]
+  stockDelta: Record<StockKey, number>
+  editStock: (group: StockKey, before: number, delta: number, method: 'Set' | 'Adjusted') => string | void
   editing: (active: boolean) => void
   empty: number
   uncounted: StockKey[]
@@ -149,10 +159,35 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
     setDraft(current => ({ ...current, expenses: current.expenses.map((row, i) =>
       i === index ? { ...row, ...patch } : row) }))
   }
-  function editStock(group: StockKey, delta: number) {
-    setDraft(current => ({ ...current, adjustments: {
-      ...current.adjustments, [group]: (current.adjustments[group] ?? 0) + delta,
-    } }))
+  function change(key: StockKey) {
+    const current = adjustments[key]
+    if (current === null) return 0
+    // The first live count offsets past deliveries. Only cans still on hand use empties.
+    const baseline = saved.adjustments[key] ?? (live && key !== 'empty'
+      ? combined.reduce((sum, order) => sum + (order.fulfilled ? order[key] : 0), 0)
+      : 0)
+    return current - baseline
+  }
+  const filled = (key: StockKey, delta = 0) => Math.max(0, change(key) + delta)
+  const stockDelta = {
+    strawberry: change('strawberry'), ginger: change('ginger'),
+    empty: change('empty'),
+  }
+  function editStock(group: StockKey, before: number, delta: number, method: 'Set' | 'Adjusted') {
+    const used = group === 'empty' ? 0 : uncounted.includes(group)
+      ? before + delta : filled(group, delta) - filled(group)
+    if (used > 0 && uncounted.includes('empty')) return 'Set empty cans first.'
+    if (used > empty) return 'Not enough empty cans.'
+    const date = new Date().toISOString()
+    const entries: StockChange[] = [{
+      group, method, before: uncounted.includes(group) ? null : before, after: before + delta, date,
+    }]
+    const next = { ...adjustments, [group]: (adjustments[group] ?? 0) + delta }
+    if (used) {
+      next.empty = (adjustments.empty ?? 0) - used
+      entries.push({ group: 'empty', method: 'Filled', before: empty, after: empty - used, date })
+    }
+    setDraft({ ...draft, adjustments: next, stockHistory: [...entries, ...(draft.stockHistory ?? [])] })
   }
   function toggle(id: number, field: 'paid' | 'fulfilled') {
     const order = combined.find(item => item.id === id)!
@@ -160,7 +195,7 @@ export function OrderPreviewProvider({ children }: { children: ReactNode }) {
   }
   return (
     <Preview.Provider value={{ insertExpenses, newSales, insertSale, removeSale, orders, expenses, available, empty, uncounted, addBatch, toggle, dirty,
-      editOrder, editExpense, editStock, editing }}>
+      editOrder, editExpense, editStock, stockDelta, stockHistory: saved.stockHistory ?? [], editing }}>
       <div className="record-save-dock" data-active={dirty} inert={!dirty}>
         <div className="record-save-bar">
           <span role="status">{events.invalid ? 'Check event fields' : missing ?? 'Unsaved changes'}</span>

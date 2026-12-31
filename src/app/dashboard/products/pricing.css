@@ -91,40 +91,6 @@
 .rate-dialog input, .rate-dialog textarea { width: 100%; }
 .rate-dialog textarea { resize: vertical; }
 
-.history-drawer {
-  --gutter: clamp(16px, 4vw, 24px);
-  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0;
-  width: min(100%, 492px); height: 100dvh; max-width: none; max-height: none;
-  overflow: hidden; color: var(--ink); background: white; border: none;
-  border-radius: 18px 0 0 18px; box-shadow: -8px 0 36px #30151e21;
-  font-variant-numeric: tabular-nums;
-}
-.history-drawer[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
-.history-drawer::backdrop { background: #1e10174d; }
-.history-drawer > header {
-  display: flex; align-items: center; gap: 14px;
-  padding: max(20px, env(safe-area-inset-top)) var(--gutter) 16px;
-}
-.history-drawer .product-art { flex: 0 0 56px; width: 56px; }
-.history-drawer h2 { font-size: 21px; letter-spacing: -.035em; line-height: 1.25; overflow-wrap: anywhere; }
-.history-drawer h2 span {
-  display: block; margin-bottom: 4px; font-size: 13px; font-weight: 520; letter-spacing: 0; color: var(--muted-ink);
-}
-.history-drawer > header button {
-  display: grid; place-items: center; margin-left: auto; flex: 0 0 38px; height: 38px;
-  color: var(--muted-ink); border-radius: 50%; background: #fff5f0;
-}
-.history-drawer > header button:hover { background: #ffe3d9; color: var(--ink); }
-.history-controls {
-  padding: 0 var(--gutter) 16px; border-bottom: 1px solid var(--line); justify-content: space-between;
-}
-.history-controls select { min-height: 38px; padding-right: 36px; }
-.history-controls span, .history-scroll > p { color: var(--muted-ink); }
-.history-scroll {
-  overflow: auto; overscroll-behavior: contain; min-width: 0;
-  padding: 4px var(--gutter) max(22px, env(safe-area-inset-bottom)); scroll-padding: 8px;
-}
-.history-scroll > p { padding-block: 20px; }
 .rate-period { position: relative; padding-left: 20px; }
 .rate-period::before {
   content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; background: var(--line);
@@ -161,24 +127,10 @@
 .rate-details > div > .history-total { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 5px; }
 .history-margin { color: #962f4a; }
 @media (max-width: 492px) {
-  .history-drawer { border-radius: 0; }
-  .history-drawer h2 { font-size: 18px; }
   .rate-period { padding-left: 16px; }
   .rate-period summary { column-gap: 6px; }
   .rate-details { padding: 12px; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .history-drawer[open] { animation: history-slide 270ms cubic-bezier(.2,.75,.25,1); }
-  .history-drawer[open]::backdrop { animation: history-shade 240ms ease; }
-  .history-drawer[data-closing] { animation: history-exit 190ms ease-in forwards; }
-  .history-drawer[data-closing]::backdrop { animation: history-fade 190ms ease-in forwards; }
-  .history-scroll { animation: history-shade 160ms ease; }
-}
-@keyframes history-slide { from { transform: translateX(100%); } }
-@keyframes history-exit { to { transform: translateX(100%); } }
-@keyframes history-shade { from { opacity: 0; } }
-@keyframes history-fade { to { opacity: 0; } }
-
 .photo-trigger { position: relative; flex: none; border-radius: 11px; }
 .photo-trigger > .photo-action {
   display: grid; place-items: center; position: absolute; bottom: 5px; right: 5px;
