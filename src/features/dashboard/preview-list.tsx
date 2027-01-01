@@ -22,7 +22,7 @@ function columnClass(label: string) {
     ? 'secondary-column' : undefined
 }
 
-export function PreviewList({ title, actions, tabs, tab, onTab, columns, rows, format, periodChanged, controls, chart, searchFields, rowLabel = String, groupLabel, extraDetails, leading, cell, tableClass, incremental }: {
+export function PreviewList({ title, actions, tabs, tab, onTab, columns, rows, format, periodChanged, controls, chart, searchable = true, rowLabel = String, groupLabel, extraDetails, leading, cell, tableClass, incremental }: {
   title: string
   actions?: ReactNode
   tabs?: string[]
@@ -34,7 +34,7 @@ export function PreviewList({ title, actions, tabs, tab, onTab, columns, rows, f
   periodChanged?: boolean
   controls?: ReactNode
   chart?: ReactNode
-  searchFields?: (id: string) => string[]
+  searchable?: boolean
   rowLabel?: (id: string) => string
   groupLabel?: (id: string) => string
   tableClass?: string
@@ -59,7 +59,7 @@ export function PreviewList({ title, actions, tabs, tab, onTab, columns, rows, f
     if (term && !matches(group, rowLabel(id), ...row.slice(1).map((value, i) => {
       const formatted = format(columns[i + 1], value)
       return typeof formatted === 'string' ? formatted : value
-    }), ...(searchFields?.(id) ?? []))) continue
+    }))) continue
     const items = groups.get(group) ?? []
     items.push(row)
     groups.set(group, items)
@@ -85,10 +85,10 @@ export function PreviewList({ title, actions, tabs, tab, onTab, columns, rows, f
       <section inert={!ready} className="list-surface" aria-label={title}>
         {tabs && onTab && <ListViews label={title + ' views'} options={tabs.map(label => ({ id: label, label }))}
           value={tab} onChange={onTab} />}
-        <div className={controls ? 'table-toolbar sales-tools' : 'table-toolbar'}>
+        {searchable && <div className={controls ? 'table-toolbar sales-tools' : 'table-toolbar'}>
           <SearchField label={groupLabel ? 'Search expenses' : 'Search ' + tab.toLowerCase()} value={query} count={count} onChange={value => { setQuery(value); setCollapsed([]) }} />
           {controls && <OrderFilters active={!!periodChanged}>{controls}</OrderFilters>}
-        </div>
+        </div>}
         {chart}
         {groups.size ? (
           <div className="table-scroll list-scroll">

@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, LoaderCircle } from 'lucide-react'
 import { ShellSkeleton } from '@/app/dashboard/skeleton'
 import type { EventRecord } from './event-model'
 import type { Order, Expense, StockChange } from './order-preview'
@@ -41,8 +42,24 @@ async function load(db: IDBDatabase): Promise<Snapshot> {
   return response.json()
 }
 
+function SaveFeedback({ saving }: { saving: boolean }) {
+  const [visible, setVisible] = useState(saving)
+  useEffect(() => {
+    if (saving) return
+    const timer = window.setTimeout(() => setVisible(false), 950)
+    return () => window.clearTimeout(timer)
+  }, [saving])
+  if (saving && !visible) setVisible(true)
+  if (!visible) return null
+  return <div className="save-feedback" role="status" aria-atomic="true" data-saving={saving}>
+    {saving ? <LoaderCircle size={20} aria-hidden /> : <Check size={20} aria-hidden />}
+    {saving ? 'Saving…' : 'Saved'}
+  </div>
+}
+
 export function WorkbookPreview({ children }: { children: ReactNode }) {
   const [store, setStore] = useState<Store | null | undefined>()
+  const [writes, setWrites] = useState(0)
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
@@ -62,8 +79,10 @@ export function WorkbookPreview({ children }: { children: ReactNode }) {
         try {
           const tx = connection.transaction('preview', 'readwrite')
           const records = tx.objectStore('preview')
+          setWrites(count => count + 1)
           tx.onabort = fail
           tx.oncomplete = () => {
+            setWrites(count => count - 1)
             if (reset) location.reload()
           }
           if (reset) records.delete('saved')
@@ -80,6 +99,7 @@ export function WorkbookPreview({ children }: { children: ReactNode }) {
   }, [])
   if (store === undefined) return error ? <p role="alert">{error}</p> : <ShellSkeleton />
   return <Local.Provider value={store}>
+    {!error && <SaveFeedback saving={writes > 0} />}
     {error && <div className="workbook-error" role="alert">{error}</div>}
     {children}
   </Local.Provider>
@@ -199,7 +219,8 @@ export function LiveDashboard({ children }: { children: ReactNode }) {
   }, [])
   if (!store) return message ? <div role="alert" className="workbook-error">{message}</div> : <ShellSkeleton />
   return <Local.Provider value={store}>
-    {message && <div className="workbook-error" role={failed ? 'alert' : 'status'}>{message}</div>}
+    {failed ? <div className="workbook-error" role="alert">{message}</div>
+      : <SaveFeedback saving={!!message} />}
     {children}
   </Local.Provider>
 }

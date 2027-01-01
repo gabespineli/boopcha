@@ -1830,3 +1830,35 @@ tbody[data-expanded=false] > tr:not(:first-child) { pointer-events: none; }
 .store-options [role=option]:is(:hover,[aria-selected=true]) { background: #fff2ec; }
 
 .chosen-store { display: block; padding: 0 6px 4px; font-size: 11px; white-space: normal; color: var(--accent); }
+.save-feedback {
+  position: fixed;
+  z-index: 9998;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 132px;
+  padding: 13px 20px;
+  pointer-events: none;
+  border-radius: 999px;
+  background: #351c26f5;
+  border: 1px solid #683844;
+  color: #ffede4;
+  box-shadow: 0 6px 24px #351c2633;
+  font-size: 14px;
+  font-weight: 600;
+}
+.save-feedback svg { color: #ffbaab; }
+.save-feedback[data-saving=false] svg { color: #9ceac2; }
+@media (prefers-reduced-motion: no-preference) {
+  .save-feedback[data-saving=true] { animation: save-appear 160ms ease-out; }
+  .save-feedback[data-saving=true] svg { animation: save-spin 800ms linear infinite; }
+  .save-feedback[data-saving=false] svg { animation: save-appear 180ms ease-out; }
+  .save-feedback[data-saving=false] { animation: save-exit 180ms 740ms ease-in forwards; }
+}
+@keyframes save-spin { to { transform: rotate(1turn); } }
+@keyframes save-appear { from { opacity: 0; transform: scale(.9); } }
+@keyframes save-exit { to { opacity: 0; transform: translateY(-4px); } }

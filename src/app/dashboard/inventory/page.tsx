@@ -114,8 +114,7 @@ export default function Inventory() {
       }}
       columns={['Stock group', 'Adjust by', 'On hand', 'Reserved', 'Available', 'Status']}
       rows={rows}
-      searchFields={id => balances.find(item => item.name === id)?.held.flatMap(hold =>
-        [hold.source, hold.customer, hold.type]) ?? []}
+      searchable={false}
       tableClass="stock-sheet"
       cell={(id, label, value) => {
         const balance = balances.find(item => item.name === id)!

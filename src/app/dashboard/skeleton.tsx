@@ -15,10 +15,10 @@ export function DashboardSkeleton({ view }: { view: string }) {
     <div className="sk-page" aria-hidden="true">
       {view !== 'overview' && <div className="sk-heading">
         <div><i /><i /></div>
-        {view !== 'settings' && view !== 'inventory' && <i />}
+        {view !== 'settings' && <i />}
       </div>}
       {view === 'sales' && <div className="sk-tabs"><i /><i /><i /></div>}
-      {(table || view === 'events') && <div className="sk-search"><i /><i /></div>}
+      {(view === 'sales' || view === 'events') && <div className="sk-search"><i /><i /></div>}
       {table && <div className="sk-sheet"><Lines count={view === 'inventory' ? 4 : 14} /></div>}
       {view === 'events' && [0, 1, 2].map(index => <div key={index} className="sk-card">
         <div className="sk-line"><i /><i /><i /></div>

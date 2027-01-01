@@ -11,19 +11,19 @@
   display: flex; align-items: center; gap: 8px;
 }
 .event-card header, .event-controls, .event-sum { justify-content: space-between; }
-.event-name { flex: 1; font-size: 17px; font-weight: 650; }
+.event-name { min-width: 0; flex: 1; font-size: 17px; font-weight: 650; }
 .event-name input { letter-spacing: -.025em; text-overflow: ellipsis; }
 .event-period .date-field {
   display: flex; align-items: center; gap: 4px; color: var(--muted-ink); font-size: 12px;
 }
-.event-period { padding: 5px 8px; background: #fff9f6; border: 1px solid var(--line); border-radius: 10px; }
+.event-period { flex-shrink: 0; padding: 5px 8px; background: #fff9f6; border: 1px solid var(--line); border-radius: 10px; }
 .event-period .date-field { white-space: nowrap; min-width: 0; color: var(--ink); font-weight: 550; }
 .event-period .date-field + .date-field { border-left: 1px solid var(--line); padding-left: 8px; }
 .event-period label { color: #922840; font-size: 11px; font-weight: 650; }
 .event-period .date-entry:focus-within { outline: 2px solid var(--accent); border-radius: 5px; }
 .event-period .date-entry.sheet-cell :is(input,button):focus { outline: none; }
 .event-period .date-entry.sheet-cell .date-trigger { color: #922840; }
-.event-period .date-entry { width: 120px; }
+.event-period .date-entry { width: 144px; }
 .event-card .event-count input { width: 100%; text-align: right; color: var(--ink); font: inherit; padding: 0; min-height: 0; border: none; background: transparent; }
 .event-metrics dt { font-size: 12px; color: var(--muted-ink); }
 .event-card .sheet-cell input { field-sizing: fixed; }
@@ -83,6 +83,12 @@
   .event-card .sheet-cell:not(.event-count) input { min-height: 35px; background: #fff9f6; }
   .event-period { margin-top: 4px; }
   .event-detail section + section { border-top: 1px solid var(--line); padding-top: 14px; }
+}
+@container (max-width: 380px) {
+  .event-period { flex-direction: column; align-items: stretch; }
+  .event-period .date-field { flex-direction: row; align-items: center; padding-inline: 0; }
+  .event-period label { min-width: 40px; }
+  .event-period .date-field + .date-field { border-left: none; border-top: 1px solid var(--line); padding: 4px 0 0; }
 }
 .event-grid .empty-state { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: no-preference) {
